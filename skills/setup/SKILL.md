@@ -29,7 +29,18 @@ they write in another one). End with a short table: item, state (already there /
    "Install on confirm" steps of the "Code graph" section in `../dev/SKILL.md` (uv / pipx, installing uv first if
    needed), then offer to build the current repo's graph (`graphify extract . --code-only`). It speeds up "who uses this
    / what does this touch" questions; nothing breaks without it.
-6. **Repo config** (optional): in the current repo, `.agents/team.json` missing → say that the **⚙ Team** button of
+6. **Read-aloud voice** (optional, only with the Agent Office panel): the panel's reply card (click a desk) can read a
+   reply aloud with [VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS) (Vietnamese + English, runs on this machine,
+   Apache-2.0). `~/.super-agents/vieneu` exists → there. Otherwise ask **once**: about 0.8 GB on disk plus the model it
+   downloads on first start; a CPU makes speech at about twice real time, an NVIDIA GPU far faster. On a yes:
+   - `uv --version` fails → install uv first (Windows: `powershell -c "irm https://astral.sh/uv/install.ps1 | iex"`,
+     macOS / Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`).
+   - `git clone --depth 1 https://github.com/pnnbao97/VieNeu-TTS.git ~/.super-agents/vieneu`, then in that folder
+     `uv sync` (add `--extra cuda` when `nvidia-smi` works).
+   - Nothing else to start: the panel's worker runs the server (`uv run python -m apps.openai_speech`, port 8000) on the
+     first 🔊 and stops it with Orca; the voice is picked in **⚙ Team** → **Giọng đọc** (`voice.name` in team.json).
+   On a no, skip it: the card just has no 🔊 button. To remove it later, delete `~/.super-agents/vieneu`.
+7. **Repo config** (optional): in the current repo, `.agents/team.json` missing → say that the **⚙ Team** button of
    the Agent Office panel creates it from the defaults; do not create it yourself unless asked.
 
 Run nothing else; never `--approve` an Orca plugin for the user — the approval is theirs, in Orca's own dialog.

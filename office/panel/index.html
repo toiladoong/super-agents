@@ -72,6 +72,39 @@
         margin: 6px 0;
         padding-left: 18px;
       }
+      #reply {
+        margin: 6px 10px;
+        padding: 6px 8px;
+        border: 1px solid rgba(136, 192, 208, 0.45);
+        border-radius: 4px;
+        background: rgba(136, 192, 208, 0.08);
+      }
+      #reply-head {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+      }
+      #reply-title {
+        flex: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #reply-head button {
+        font: inherit;
+      }
+      #reply-text {
+        max-height: 40vh;
+        margin-top: 6px;
+        overflow: auto;
+        line-height: 1.45;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      #reply-note:not(:empty) {
+        margin-top: 4px;
+        opacity: 0.75;
+      }
       #corner {
         display: block;
         width: 100%;
@@ -112,6 +145,16 @@
   <body>
     <button id="open-team">⚙ Team</button>
     <canvas id="office"></canvas>
+    <div id="reply" hidden>
+      <div id="reply-head">
+        <b id="reply-title"></b>
+        <button id="reply-read" hidden></button>
+        <button id="reply-copy"></button>
+        <button id="reply-close">✕</button>
+      </div>
+      <div id="reply-note"></div>
+      <div id="reply-text"></div>
+    </div>
     <canvas id="corner"></canvas>
     <div id="corner-controls">
       <b id="coins"></b>
@@ -135,6 +178,8 @@
     <script src="pet-sprites.js"></script>
     <script src="pet-rules.js"></script>
     <script src="pets.js"></script>
+    <script src="../shared/voice-player.js"></script>
+    <script src="reply.js"></script>
     <script src="office.js"></script>
   </body>
 </html>

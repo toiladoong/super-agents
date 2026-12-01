@@ -1,7 +1,7 @@
 // Visual editor for .agents/team.json (super-agents): one row per role, plus the repo's notes.
 // Keeps every key it does not show (such as "_comment") and writes the file back as 2-space JSON.
 ;(async function () {
-  const ROLE_ORDER = ['orchestrator', 'researcher', 'coder', 'reviewer', 'tester']
+  const ROLE_ORDER = ['orchestrator', 'researcher', 'planner', 'coder', 'reviewer', 'tester']
   const AGENTS = ['claude', 'codex', 'antigravity', 'cursor', 'opencode']
   // Suggested models per AI (checked 2026-11-19); the lists drift and depend on the account, so "nhập tên khác…" stays open.
   const MODELS = {
@@ -106,6 +106,8 @@
     showChange,
     t
   })
+
+  const voice = window.voiceSection({ box: document.getElementById('voice'), session, currentTeam, commit, t })
 
   function handleNoteChange(index, value) {
     const team = currentTeam()
@@ -254,7 +256,7 @@
     const { team, error } = session.value
     errorBox.style.display = error ? 'block' : 'none'
     errorBox.textContent = error ? t().badJson(error) : ''
-    for (const id of ['language', 'roles', 'environments', 'notes']) {
+    for (const id of ['language', 'roles', 'environments', 'voice', 'notes']) {
       document.getElementById(`${id}-title`).textContent = t()[`${id}Title`]
       document.getElementById(`${id}-hint`).textContent = t()[`${id}Hint`]
     }
@@ -265,6 +267,7 @@
     renderEffortMode(team)
     renderRoles(team)
     environments.render(team)
+    voice.render(team)
     renderNotes(team)
   }
 

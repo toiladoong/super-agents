@@ -1,0 +1,101 @@
+<!doctype html>
+<!-- Self-check for reply.js and voice-player.js: open in a browser (or headless Chrome with --dump-dom); the page title says PASS or FAIL. -->
+<html>
+  <head><meta charset="utf-8" /><title>running</title></head>
+  <body>
+    <div id="reply" hidden>
+      <b id="reply-title"></b>
+      <button id="reply-read" hidden></button>
+      <button id="reply-copy"></button>
+      <button id="reply-close">✕</button>
+      <div id="reply-note"></div>
+      <div id="reply-text"></div>
+    </div>
+    <pre id="out"></pre>
+    <script>
+      // A fake worker: one reply, VieNeu installed or not, speech as 0.1 s of silence; it records what was asked.
+      const asked = []
+      let isInstalled = true
+      let isRunning = false
+      // How the next start goes: 'ok' runs, 'slow' never gets there, 'fail' reports why.
+      let startMode = 'ok'
+      let startError = null
+      window.orca = {
+        plugin: {
+          request: async (name, input) => {
+            // Like Orca: the input must be plain JSON (an undefined field is refused).
+            if (input !== undefined && JSON.stringify(JSON.parse(JSON.stringify(input))) !== JSON.stringify(input, (key, value) => (value === undefined ? '__undefined__' : value))) throw new Error('input: Invalid input')
+            asked.push(name === 'voice.speak' ? `speak:${input.text}` : name)
+            if (name === 'language.get') return { language: 'vi' }
+            if (name === 'reply.read') return { text: 'Đã sửa xong. Test đạt.', chunks: ['Đã sửa xong.', 'Test đạt.'], voice: { installed: isInstalled, running: false } }
+            if (name === 'voice.status') return { installed: isInstalled, running: isRunning, startError }
+            if (name === 'voice.start') {
+              startError = null
+              if (startMode === 'ok') isRunning = true
+              if (startMode === 'fail') setTimeout(() => (startError = 'uv missing'), 100)
+              return { installed: true, running: false, startError: null }
+            }
+            if (name === 'voice.speak') return { pcm: btoa('\0'.repeat(4800)), sampleRate: 24000 }
+            return null
+          }
+        }
+      }
+    </script>
+    <script src="../shared/i18n.js"></script>
+    <script src="../shared/voice-player.js"></script>
+    <script src="reply.js"></script>
+    <script>
+      ;(async () => {
+        const failures = []
+        const check = (ok, message) => ok || failures.push(message)
+        const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+        const read = document.getElementById('reply-read')
+        const note = document.getElementById('reply-note')
+
+        await window.replyCard.open({ title: 'coder · SG-1', sessionId: 's1' })
+        check(!document.getElementById('reply').hidden, 'a desk click shows the card')
+        check(document.getElementById('reply-text').textContent === 'Đã sửa xong. Test đạt.', 'the full reply is shown')
+        check(!read.hidden && read.textContent.includes('Đọc'), 'with VieNeu installed, the read button shows')
+
+        read.click()
+        await wait(5000)
+        check(asked.includes('voice.start'), 'a stopped server is started on the first read')
+        check(asked.indexOf('speak:Đã sửa xong.') < asked.indexOf('speak:Test đạt.'), 'chunks are spoken in order')
+        check(read.textContent.includes('Đọc'), 'after the last chunk the button reads again')
+
+        // ⏹ while the server starts: nothing is sent to it afterwards.
+        isRunning = false
+        startMode = 'slow'
+        await window.replyCard.open({ title: 'coder · SG-1', sessionId: 's1' })
+        const spokenBefore = asked.filter((name) => name.startsWith('speak:')).length
+        read.click()
+        await wait(500)
+        read.click()
+        startMode = 'ok'
+        isRunning = true
+        await wait(3000)
+        check(asked.filter((name) => name.startsWith('speak:')).length === spokenBefore, 'stopped while starting: no chunk is sent')
+
+        // A start that fails says why at once, instead of waiting minutes.
+        isRunning = false
+        startError = 'old error'
+        startMode = 'fail'
+        read.click()
+        await wait(3000)
+        check(note.textContent.includes('uv missing') && read.textContent.includes('Đọc'), 'a failed start shows its reason and the button reads again')
+
+        await window.replyCard.open({ title: 'tester', sessionId: null })
+        check(read.hidden && note.textContent === window.officeI18n.t.reply.empty, 'an agent without a session says it has no reply')
+
+        isInstalled = false
+        await window.replyCard.open({ title: 'coder · SG-1', sessionId: 's1' })
+        check(read.hidden && note.textContent === window.officeI18n.t.reply.notInstalled, 'without VieNeu there is no read button, only a hint')
+
+        document.getElementById('reply-close').click()
+        check(document.getElementById('reply').hidden, 'close hides the card')
+        document.getElementById('out').textContent = failures.length ? failures.join('\n') : 'all checks passed'
+        document.title = failures.length ? 'FAIL' : 'PASS'
+      })()
+    </script>
+  </body>
+</html>

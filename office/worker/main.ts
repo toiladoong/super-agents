@@ -8,6 +8,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { OrcaWorkerApi } from 'orca/worker'
 
+import { SAMPLE_RATE, requestStart, speak, speakableText, speechChunks, stopServer, voiceName, voiceStatus } from './voice'
 import { NEW_WALLET, checkIn, checkInCoins, liveStreak, reward, spend } from './wallet'
 import type { RunTasks, Wallet } from './wallet'
 
@@ -36,6 +37,7 @@ const MESSAGES = {
 
 type PsAgent = {
   paneKey: string
+  orcaSessionId?: string | null
   parentPaneKey?: string | null
   state: string
   agentType?: string | null
@@ -83,6 +85,7 @@ async function agentsSnapshot() {
   return worktrees.flatMap((worktree) =>
     (worktree.agents ?? []).map((agent) => ({
       key: agent.paneKey,
+      sessionId: agent.orcaSessionId ?? null,
       parentKey: agent.parentPaneKey ?? null,
       title: agent.displayName || agent.taskTitle || agent.conversationName || '',
       // The chat's own name keeps the role when a reused worker gets a task titled without it.
@@ -108,15 +111,22 @@ async function focusedWorkspace(orca: OrcaWorkerApi) {
   return { context, workspace }
 }
 
-// The panel's language: `language` in the focused workspace's team.json (the one the AI replies in), else the plugin
-// setting, else Vietnamese. `workspace`: the focused one when the caller already looked it up.
-async function panelLanguage(orca: OrcaWorkerApi, workspace?: { path: string }): Promise<'vi' | 'en'> {
+// The focused workspace's team.json, parsed; null when there is none or it does not parse.
+// `workspace`: the focused one when the caller already looked it up.
+async function focusedTeam(orca: OrcaWorkerApi, workspace?: { path: string }): Promise<Record<string, unknown> | null> {
   workspace ??= (await focusedWorkspace(orca).catch(() => ({ workspace: undefined }))).workspace
   const teamJson = workspace ? await readFile(join(workspace.path, TEAM_PATH), 'utf8').catch(() => null) : null
-  let language: unknown
   try {
-    language = teamJson ? JSON.parse(teamJson).language : undefined
-  } catch {}
+    return teamJson ? JSON.parse(teamJson) : null
+  } catch {
+    return null
+  }
+}
+
+// The panel's language: `language` in the focused workspace's team.json (the one the AI replies in), else the plugin
+// setting, else Vietnamese.
+async function panelLanguage(orca: OrcaWorkerApi, workspace?: { path: string }): Promise<'vi' | 'en'> {
+  let language = (await focusedTeam(orca, workspace))?.language
   language ??= await orca.settings.get('language').catch(() => 'vi')
   return language === 'en' ? 'en' : 'vi'
 }
@@ -144,6 +154,14 @@ async function unpaidRuns(paidRuns: string[]): Promise<RunTasks[]> {
       return { id: run.id, tasks: listing?.result?.tasks ?? [] }
     })
   )
+}
+
+// An agent's last reply, in full (`orca worktree ps` cuts it to 200 characters).
+async function lastReply(sessionId: string): Promise<string> {
+  type Entry = { kind?: string; role?: string; text?: string }
+  const history = JSON.parse(await runOrca(['agent', 'read', sessionId, '--limit', '100', '--json']))
+  const entries: Entry[] = history?.result?.entries ?? []
+  return entries.filter((entry) => entry.kind === 'message' && entry.role === 'assistant').at(-1)?.text ?? ''
 }
 
 const WALLET_KEY = 'wallet'
@@ -200,6 +218,25 @@ export default function activate(orca: OrcaWorkerApi): void {
     })
   )
   orca.panels.handle('agents.snapshot', async () => ({ agents: await agentsSnapshot() }))
+  // The reply card: the full last reply, the pieces 🔊 reads, and whether read-aloud (VieNeu-TTS) can run here.
+  orca.panels.handle('reply.read', async (input) => {
+    const sessionId = String((input as { sessionId?: unknown } | undefined)?.sessionId ?? '')
+    if (!sessionId) throw Object.assign(new Error('no session id'), { code: 'invalid_params' })
+    const text = await lastReply(sessionId)
+    return { text, chunks: speechChunks(speakableText(text)), voice: await voiceStatus() }
+  })
+  orca.panels.handle('voice.status', () => voiceStatus())
+  // Does not wait for the server: the panel polls voice.status until it runs or reports why it did not.
+  orca.panels.handle('voice.start', () => {
+    requestStart((message) => orca.log(message))
+    return voiceStatus()
+  })
+  // One chunk of speech; `voice` overrides team.json's (the Team editor's "Listen").
+  orca.panels.handle('voice.speak', async (input, { signal }) => {
+    const { text, voice } = (input ?? {}) as { text?: unknown; voice?: unknown }
+    const name = typeof voice === 'string' && voice ? voice : voiceName(await focusedTeam(orca))
+    return { pcm: await speak(name, String(text ?? ''), signal), sampleRate: SAMPLE_RATE }
+  })
   orca.panels.handle('language.get', async () => ({ language: await panelLanguage(orca) }))
 
   // Opens the focused workspace's team.json; the panel shows the answer in the panel's language.
@@ -217,4 +254,9 @@ export default function activate(orca: OrcaWorkerApi): void {
       return { opened: false, message: say.failed(reason) }
     }
   })
+}
+
+// The VieNeu-TTS server this worker started goes with it.
+export function deactivate(): void {
+  stopServer()
 }

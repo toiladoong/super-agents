@@ -114,6 +114,7 @@
 
   function handlePointerMove(event) {
     const agent = agentAt(event)
+    canvas.style.cursor = agent ? 'pointer' : ''
     if (!agent) {
       tip.style.display = 'none'
       return
@@ -126,6 +127,11 @@
     tip.style.left = `${Math.min(event.clientX + 12, innerWidth - 250)}px`
     tip.style.top = `${event.clientY + 12}px`
     tip.style.display = 'block'
+  }
+
+  function handleDeskClick(event) {
+    const agent = agentAt(event)
+    if (agent) window.replyCard.open(agent)
   }
 
   function handlePointerLeave() {
@@ -144,6 +150,7 @@
   document.getElementById('open-team').addEventListener('click', handleOpenTeam)
   canvas.addEventListener('pointermove', handlePointerMove)
   canvas.addEventListener('pointerleave', handlePointerLeave)
+  canvas.addEventListener('click', handleDeskClick)
   new ResizeObserver(handleAgentsChanged).observe(canvas)
   window.agentStore.onChange(handleAgentsChanged)
   setInterval(handleFrame, FRAME_MS)
@@ -157,6 +164,7 @@
     document.getElementById('guide-body').innerHTML = i18n.guide
     document.getElementById('open-team').title = i18n.t.teamButtonTitle
     window.petCorner.handleLanguageChanged()
+    window.replyCard.handleLanguageChanged()
     draw()
   }
 

@@ -29,7 +29,7 @@
       effortAuto: 'effort: tự chọn',
       effortNone: 'không có effort',
       effortNeedsModel: 'chọn model trước',
-      effortTitle: 'Mức suy nghĩ (effort). Để "tự chọn" thì orchestrator chọn theo độ lớn và rủi ro của ticket; chọn một mức thì vai này luôn dùng mức đó.',
+      effortTitle: 'Mức suy nghĩ (effort). Để "tự chọn" thì orchestrator chọn theo độ lớn và rủi ro của ticket, tối đa high; chọn một mức thì vai này luôn dùng mức đó.',
       effortModeAuto: 'Effort: tự chọn theo ticket',
       effortModeOff: 'Effort: tắt (mặc định của từng AI)',
       addNote: '+ Thêm luật',
@@ -39,6 +39,25 @@
       modelCustom: 'nhập tên khác…',
       rolePlaceholder: 'vai mặc định của plugin',
       badJson: (error) => `File không phải JSON hợp lệ (${error}). Sửa ở chế độ Source trước.`,
+      reply: {
+        read: '🔊 Đọc',
+        stop: '⏹ Dừng',
+        copy: '⧉ Sao chép',
+        copied: 'Đã chép.',
+        selected: 'Đã chọn chữ: bấm Ctrl+C để chép.',
+        close: 'Đóng',
+        loading: 'Đang lấy câu trả lời…',
+        empty: 'Agent này chưa có câu trả lời.',
+        readFailed: 'Không đọc được câu trả lời: ',
+        starting: 'Đang bật VieNeu-TTS… lần đầu có thể mất 1–2 phút.',
+        speaking: 'Đang tạo giọng đọc…',
+        notInstalled: 'Muốn nghe câu trả lời: cài VieNeu-TTS (tuỳ chọn) bằng /super-agents:setup.',
+        voiceFailed: 'Không đọc thành tiếng được: '
+      },
+      voiceTitle: 'Giọng đọc (tuỳ chọn)',
+      voiceHint: 'Giọng VieNeu-TTS cho nút 🔊 Đọc ở thẻ trả lời (bấm vào bàn một agent trong panel Agent Office). Chưa cài thì bỏ qua; cài bằng /super-agents:setup.',
+      voiceListen: '▶ Nghe thử',
+      voiceSample: 'Xin chào, mình sẽ đọc câu trả lời của các agent bằng giọng này.',
       corner: {
         pets: { none: 'Không nuôi', dog: 'Chó', cat: 'Mèo', mouse: 'Chuột', bird: 'Chim' },
         plants: { none: 'Không trồng', cactus: 'Xương rồng', sunflower: 'Hướng dương', pothos: 'Trầu bà', rose: 'Hoa hồng' },
@@ -89,7 +108,7 @@
       effortAuto: 'effort: auto',
       effortNone: 'no effort',
       effortNeedsModel: 'pick a model first',
-      effortTitle: 'Reasoning effort. "auto" lets the orchestrator pick it from the ticket\'s size and risk; a level fixes it for this role.',
+      effortTitle: 'Reasoning effort. "auto" lets the orchestrator pick it from the ticket\'s size and risk, up to high; a level fixes it for this role.',
       effortModeAuto: 'Effort: picked per ticket',
       effortModeOff: 'Effort: off (each AI\'s default)',
       addNote: '+ Add rule',
@@ -99,6 +118,25 @@
       modelCustom: 'type another name…',
       rolePlaceholder: 'plugin default role',
       badJson: (error) => `The file is not valid JSON (${error}). Fix it in Source view first.`,
+      reply: {
+        read: '🔊 Read',
+        stop: '⏹ Stop',
+        copy: '⧉ Copy',
+        copied: 'Copied.',
+        selected: 'Text selected: press Ctrl+C to copy.',
+        close: 'Close',
+        loading: 'Fetching the reply…',
+        empty: 'This agent has no reply yet.',
+        readFailed: 'Could not fetch the reply: ',
+        starting: 'Starting VieNeu-TTS… the first start can take 1–2 minutes.',
+        speaking: 'Making the speech…',
+        notInstalled: 'To hear replies: install VieNeu-TTS (optional) with /super-agents:setup.',
+        voiceFailed: 'Could not read it aloud: '
+      },
+      voiceTitle: 'Voice (optional)',
+      voiceHint: 'The VieNeu-TTS voice of the 🔊 Read button on the reply card (click an agent\'s desk in the Agent Office panel). Not installed: skip it; install it with /super-agents:setup.',
+      voiceListen: '▶ Listen',
+      voiceSample: 'Hello, I will read the agents\' replies in this voice.',
       corner: {
         pets: { none: 'No pet', dog: 'Dog', cat: 'Cat', mouse: 'Mouse', bird: 'Bird' },
         plants: { none: 'No plant', cactus: 'Cactus', sunflower: 'Sunflower', pothos: 'Pothos', rose: 'Rose' },
@@ -131,9 +169,10 @@
         <li>Giơ tay, bong bóng "!" đỏ: <b>cần bạn</b> (agent đang hỏi duyệt hoặc chờ trả lời)</li>
         <li>Bong bóng "…" và cốc cà phê: <b>đang chờ</b></li>
         <li>Dấu "✓", ngả ghế: <b>xong</b>, rời bàn sau 10 phút</li>
-        <li>Áo theo vai, chữ trên ngực: <b>O</b> tím orchestrator · <b>RS</b> xanh dương researcher · <b>C</b> xanh lá coder · <b>RV</b> cam reviewer · <b>S</b> vàng skeptic · <b>T</b> hồng tester · áo xám không chữ: chưa rõ vai</li>
+        <li>Áo theo vai, chữ trên ngực: <b>O</b> tím orchestrator · <b>RS</b> xanh dương researcher · <b>P</b> xanh ngọc planner · <b>C</b> xanh lá coder · <b>RV</b> cam reviewer · <b>S</b> vàng skeptic · <b>T</b> hồng tester · áo xám không chữ: chưa rõ vai</li>
         <li>Màu tóc theo AI: cam Claude · đen Codex · xanh Antigravity · tím Cursor · nâu OpenCode</li>
         <li>Rê chuột lên bàn: tên, AI, vai, trạng thái, thời gian</li>
+        <li>Bấm vào bàn: thẻ câu trả lời cuối của agent, sao chép, và <b>🔊 Đọc</b> thành tiếng nếu đã cài VieNeu-TTS (tuỳ chọn, qua <code>/super-agents:setup</code>; chọn giọng trong <b>⚙ Team</b>)</li>
         <li>Góc thư giãn: nuôi chó / mèo / chuột / chim (cho ăn, cho uống; đói hay khát thì nó ra ngồi chờ bên bát; bát cạn quá 1 ngày thì nó bỏ nhà ra đi) và trồng cây (tưới để lớn dần tới khi ra hoa, quá 1 ngày không tưới thì héo, quá 3 ngày thì chết). Chọn, đổi thú nuôi / cây miễn phí; con trước bỏ đi / cây trước chết thì con / cây mới phải trả xu. Thức ăn, nước trả bằng xu: mỗi việc worker xong +10 xu, cả ticket xong (mọi việc của Run) thưởng thêm 30 xu; mỗi ngày bấm 📅 Điểm danh được 10 xu, ngày liên tiếp thêm 5 xu (tối đa 50), bỏ một ngày thì tính lại</li>
       </ul>
       <ul>
@@ -149,7 +188,7 @@
         <li><code>/super-agents:research [here] idea &lt;ý tưởng&gt;</code> thu thập bằng chứng (nhu cầu, chi phí, phương án khác, có phản biện) rồi kết luận có nên theo đuổi; bỏ <code>idea</code> để hỏi một câu thường</li>
         <li><code>/super-agents:debug [here] &lt;lỗi&gt;</code> tìm nguyên nhân gốc (tái hiện, giả thuyết, bằng chứng) rồi mới sửa, test trước</li>
         <li><code>/super-agents:dev status</code> xem worker nào đang làm / rảnh</li>
-        <li><code>/super-agents:setup</code> cài nốt phần máy này còn thiếu: panel này, skill orchestration, bản cho Codex</li>
+        <li><code>/super-agents:setup</code> cài nốt phần máy này còn thiếu: panel này, skill orchestration, bản cho Codex; tuỳ chọn graphify, giọng đọc VieNeu-TTS</li>
         <li>Ngôn ngữ của panel theo <code>"language"</code> trong <code>team.json</code> của workspace đang mở (chọn trong <b>⚙ Team</b>); workspace chưa đặt thì theo Orca Settings → plugin Agent Office → <b>Ngôn ngữ</b>.</li>
       </ul>`,
     en: `
@@ -158,9 +197,10 @@
         <li>Hand raised, red "!" bubble: <b>needs you</b> (the agent is asking for approval or an answer)</li>
         <li>"…" bubble and a coffee cup: <b>waiting</b></li>
         <li>"✓", leaning back: <b>done</b>, leaves the desk after 10 minutes</li>
-        <li>Shirt by role, letter on the chest: <b>O</b> purple orchestrator · <b>RS</b> blue researcher · <b>C</b> green coder · <b>RV</b> orange reviewer · <b>S</b> yellow skeptic · <b>T</b> pink tester · grey with no letter: role unknown</li>
+        <li>Shirt by role, letter on the chest: <b>O</b> purple orchestrator · <b>RS</b> blue researcher · <b>P</b> teal planner · <b>C</b> green coder · <b>RV</b> orange reviewer · <b>S</b> yellow skeptic · <b>T</b> pink tester · grey with no letter: role unknown</li>
         <li>Hair by AI: orange Claude · black Codex · blue Antigravity · purple Cursor · brown OpenCode</li>
         <li>Hover a desk: name, AI, role, state, time</li>
+        <li>Click a desk: a card with the agent's last reply, Copy, and <b>🔊 Read</b> aloud when VieNeu-TTS is installed (optional, via <code>/super-agents:setup</code>; pick the voice in <b>⚙ Team</b>)</li>
         <li>Pet corner: keep a dog / cat / mouse / bird (feed it, fill its water; hungry or thirsty, it waits by the bowl; a bowl empty for a day and it runs away) and a plant (water it to grow it up to flowering; a day without water wilts it, three days kill it). Choosing or switching a pet / plant is free; after a pet ran away / a plant died, the next one costs coins. Food and water cost coins: each finished worker task +10, a whole ticket done (every task of its Run) +30 more; 📅 Check in once a day for 10 coins, 5 more for each day in a row (up to 50), a missed day starts over</li>
       </ul>
       <ul>
@@ -176,7 +216,7 @@
         <li><code>/super-agents:research [here] idea &lt;idea&gt;</code> gathers evidence (need, cost, alternatives, challenged by a skeptic) and says whether it is worth pursuing; without <code>idea</code>, answers a question</li>
         <li><code>/super-agents:debug [here] &lt;bug&gt;</code> finds the root cause (reproduce, hypotheses, evidence) before a test-first fix</li>
         <li><code>/super-agents:dev status</code> shows which workers are busy / free</li>
-        <li><code>/super-agents:setup</code> installs what this machine still lacks: this panel, the orchestration skill, the Codex plugin</li>
+        <li><code>/super-agents:setup</code> installs what this machine still lacks: this panel, the orchestration skill, the Codex plugin; optionally graphify and the VieNeu-TTS voice</li>
         <li>The panel follows <code>"language"</code> in the focused workspace's <code>team.json</code> (pick it in <b>⚙ Team</b>); a workspace without one follows Orca Settings → Agent Office plugin → <b>Language</b>.</li>
       </ul>`
   }

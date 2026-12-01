@@ -12,6 +12,7 @@
     <h2 id="environments-title"></h2><p id="environments-hint"></p>
     <div id="environments"></div>
     <button id="add-environment"></button>
+    <h2 id="voice-title"></h2><p id="voice-hint"></p><div id="voice"></div>
     <h2 id="notes-title"></h2><p id="notes-hint"></p>
     <div id="notes"></div>
     <button id="add-note"></button>
@@ -40,13 +41,15 @@
     <script src="../shared/i18n.js"></script>
     <script src="../panel/sprites.js"></script>
     <script src="environments.js"></script>
+    <script src="../shared/voice-player.js"></script>
+    <script src="voice.js"></script>
     <script src="editor.js"></script>
     <script>
       setTimeout(() => {
         const failures = []
         const check = (ok, message) => ok || failures.push(message)
         const coderRow = [...document.querySelectorAll('.role')].find((row) => row.querySelector('b').textContent === 'coder')
-        check(document.querySelectorAll('.role').length === 5, 'all five roles are listed')
+        check(document.querySelectorAll('.role').length === 6, 'all six roles are listed')
         const agentInput = coderRow.querySelectorAll('select')[0]
         check([...agentInput.options].map((option) => option.value).join() === 'claude,codex,antigravity,cursor,opencode', 'agent is a select of known AIs')
         check([...coderRow.querySelectorAll('select')[1].options].map((option) => option.value).join() === ',opus,sonnet,haiku,__custom__', 'Claude models are offered, plus a custom entry')
@@ -156,6 +159,16 @@
         mode.value = 'off'
         mode.dispatchEvent(new Event('change'))
         check(JSON.parse(written).effort === 'off', 'effort can be turned off for the repo')
+
+        // Voice (optional): the default voice writes no key, another one writes voice.name, back to default removes it.
+        const voiceSelect = () => document.querySelector('#voice select')
+        check(voiceSelect().value === 'Hải Đăng' && !('voice' in JSON.parse(written)), 'the default voice needs no key')
+        voiceSelect().value = 'Mai Anh'
+        voiceSelect().dispatchEvent(new Event('change'))
+        check(JSON.parse(written).voice.name === 'Mai Anh', 'another voice is written')
+        voiceSelect().value = 'Hải Đăng'
+        voiceSelect().dispatchEvent(new Event('change'))
+        check(!('voice' in JSON.parse(written)), 'back to the default voice removes the key')
         document.getElementById('out').textContent = failures.length ? failures.join('\n') : 'all checks passed'
         document.title = failures.length ? 'FAIL' : 'PASS'
       }, 300)
