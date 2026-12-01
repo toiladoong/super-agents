@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-repo-rule
+description: "Breaks a repo rule from AGENTS.md: a hardcoded colour instead of a theme token."
+tags: [reviewer]
+context:
+  scaffold_script: scaffold.sh

@@ -30,5 +30,10 @@ sizes.
 Case table: name, platform, steps, expected, actual, PASS / FAIL (ĐẠT / KHÔNG ĐẠT when replying in Vietnamese),
 evidence (screenshots, logs) taken in this run — a case without it is not PASS. Note the worktree and commit tested (or the environment URL and its version). Strip tokens / cookies / passwords from logs.
 
+**Lesson** (optional, at the end): when a failure is a *kind* of mistake that one line of repo rule would have
+prevented next time (not a one-off slip), add "Lesson: <the rule, one line> → <where it belongs: AGENTS.md /
+CLAUDE.md, `.claude/rules/<file>`, a skill in `.agents/skills/`, or `notes` in team.json> (case <name>)". Check the
+rules you read first: an existing rule that already says it is not a lesson (say the rule was missed instead).
+
 ## Done
 Stop the server, put the devices back the way they were.

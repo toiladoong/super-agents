@@ -14,14 +14,16 @@ const OFF: ReviewGuard = { isActive: false, isTurnAllowed: false }
 
 export const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 
-// The edits the lock holds back: every file edit except the audit report (`.agents/audits/…`) and the debug scratch
-// (`.agents/debug/…`: reproduction scripts), which `audit here` / `debug here` write before asking what to fix.
+// The edits the lock holds back: every file edit except the audit report (`.agents/audits/…`), the debug scratch
+// (`.agents/debug/…`: reproduction scripts) and the lessons log (`.agents/lessons.md`), which a `here` run writes
+// before asking what to fix or at its acceptance.
 export function isLockedEdit(tool: string, input: unknown): boolean {
   if (!EDIT_TOOLS.has(tool)) return false
   const fields = (input ?? {}) as { file_path?: unknown; notebook_path?: unknown }
   const path = String(fields.file_path ?? fields.notebook_path ?? '')
   // A '..' step could climb out of the folder ('.agents/audits/../../src/a.ts'): such a path stays locked.
-  return !/(^|[\\/])\.agents[\\/](audits|debug)[\\/]/.test(path) || /(^|[\\/])\.\.([\\/]|$)/.test(path)
+  const isAllowed = /(^|[\\/])\.agents[\\/](?:(audits|debug)[\\/]|lessons\.md$)/.test(path)
+  return !isAllowed || /(^|[\\/])\.\.([\\/]|$)/.test(path)
 }
 
 // The skill tells Claude to end the review's final summary with one of these lines; the guard turns off when it sees it.

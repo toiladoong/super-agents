@@ -23,7 +23,9 @@ Summary of the changes, list of changed files, commands run and their results, w
 
 **Evidence before claims:** run the build / lint / tests again right before reporting, in this worktree, and paste each
 command with its exit code and the lines that show the result (pass / fail counts, the error). "Should pass", "looks
-fine" or an earlier run are not evidence; a command you did not run is reported as not run.
+fine" or an earlier run are not evidence; a command you did not run is reported as not run. In Claude, the plugin's hook
+refuses a `worker_done --outcome succeeded` while you edited files and ran no build / lint / test after the last edit;
+a part with no check says why in the report ("no test: <why>").
 
 ## Don't
 Commit, push, switch branches, change things out of scope.

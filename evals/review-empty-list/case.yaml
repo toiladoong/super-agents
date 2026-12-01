@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-empty-list
+description: "Reads the first item of a list that the API can return empty."
+tags: [reviewer]
+context:
+  scaffold_script: scaffold.sh

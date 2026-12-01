@@ -28,6 +28,11 @@ First the stage-1 table (criterion · met / partly / not met · `file:line`), th
 concrete scenario that triggers it. Report only what you verified; if unsure, write "needs verification" and keep it at
 suggestion level. If there are no issues, say so clearly.
 
+**Lesson** (optional, at the end): when a finding is a *kind* of mistake that one line of repo rule would have
+prevented next time (not a one-off slip), add "Lesson: <the rule, one line> → <where it belongs: AGENTS.md /
+CLAUDE.md, `.claude/rules/<file>`, a skill in `.agents/skills/`, or `notes` in team.json> (finding #<n>)". Check the
+rules you read first: an existing rule that already says it is not a lesson (say the rule was missed instead).
+
 ## When assigned to audit
 The spec says "audit" with a part of the repo (folders): review the code **as it is**, every file of the part, not a
 diff. There is no spec to check: skip stage 1 and its table, start at stage 2. If `/ponytail:ponytail-audit` is available (Claude with the ponytail plugin) → run it on that part first (tell it

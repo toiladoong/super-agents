@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-missing-await
+description: "Saves the profile without awaiting the PIN check, so a wrong PIN still saves."
+tags: [reviewer]
+context:
+  scaffold_script: scaffold.sh

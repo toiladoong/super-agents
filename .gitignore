@@ -3,3 +3,4 @@
 
 # Orca writes its plugin typings here when it loads the Agent Office plugin
 .orca/
+evals/results/

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-time-unit
+description: "Compares a token expiry in seconds with Date.now() in milliseconds."
+tags: [reviewer]
+context:
+  scaffold_script: scaffold.sh

@@ -70,6 +70,8 @@ test('reads the person’s answer', async () => {
   expect(isLockedEdit('Write', { file_path: '.agents/audits/2026..notes.md' })).toBe(false)
   expect(isLockedEdit('Write', { file_path: '.agents/debug/repro.sh' })).toBe(false)
   expect(isLockedEdit('Write', { file_path: '.agents/plans/x.md' })).toBe(true)
+  expect(isLockedEdit('Write', { file_path: 'E:\\repo\\.agents\\lessons.md' })).toBe(false)
+  expect(isLockedEdit('Write', { file_path: '.agents/lessons.md.bak' })).toBe(true)
 })
 
 test('edits wait for "sửa …" during review --here, one turn at a time', async ($, on) => {

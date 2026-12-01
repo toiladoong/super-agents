@@ -8,6 +8,7 @@ import { TEAM_FILE, TEXT, languageOf } from './i18n'
 import type { Lang } from './i18n'
 import { DENY_REASON, afterPrompt, afterReviewCommand, afterTurn, guardStatus, isLockedEdit, suggestionAfterTurn } from './review-guard'
 import type { ReviewGuard } from './review-guard'
+import { NO_WORKER, afterCommand, afterEdit, afterPrompt as evidenceAfterPrompt, refusal } from './evidence-guard'
 import { elapsed, officeSvg } from './office-svg'
 
 const PANE = 'agent-office'
@@ -18,6 +19,9 @@ const showHelp = atom({ plugin: 'super-agents', key: 'showHelp' } as const, true
 // The answer to propose after the last turn while review --here runs; null otherwise.
 const reviewSuggestion = atom({ plugin: 'super-agents', key: 'reviewSuggestion' } as const, null as string | null)
 const reviewGuard = atom({ plugin: 'super-agents', key: 'reviewGuard' } as const, { isActive: false, isTurnAllowed: false })
+// Evidence before done, in a coder worker (rules in evidence-guard.ts).
+const evidenceGuard = atom({ plugin: 'super-agents', key: 'evidenceGuard' } as const, NO_WORKER)
+const EDITS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 const view = atom({ plugin: 'super-agents', key: 'view' } as const, { agents: [], error: null, now: 0, lang: 'vi' as Lang })
 
 // What the hooks saw of each loop; module memory, so a reload starts it over (desks reappear on the next refresh).
@@ -68,6 +72,8 @@ export const register: Register = (on) => {
     const state = await read($, reviewGuard)
     const nextState = afterPrompt(state, e.text)
     if (nextState !== state) await setReviewGuard($, nextState)
+    // A worker's first prompt is its task: it says whether this session is a coder worker.
+    await update($, evidenceGuard, (guard) => evidenceAfterPrompt(guard, e.text))
     return next(e)
   })
 
@@ -125,8 +131,22 @@ export const register: Register = (on) => {
       const nextState = afterReviewCommand(state, e.skill, e.args ?? '')
       if (nextState !== state) await setReviewGuard($, nextState)
     }
-    return next(e)
+    const ran = await next(e)
+    // An edit that went through makes the earlier checks stale.
+    if (EDITS.has(e.tool) && ran.deny === undefined && ran.isError !== true) await update($, evidenceGuard, afterEdit)
+    return ran
   })
+
+  // A coder worker reports success only with a check run since its last edit; a check that ran counts as evidence.
+  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
+    const reason = refusal(await read($, evidenceGuard), e.command)
+    if (reason) return { deny: reason }
+    const ran = await next(e)
+    if (ran.deny === undefined) await update($, evidenceGuard, (guard) => afterCommand(guard, e.command))
+    return ran
+  })
+    // A failure of this guard must not block every shell command of the worker: let the call through.
+    .catch(($, e, next) => next(e))
 
   // Closing must never be blocked by this hook failing.
   on('ui.close', { id: PANE }, async ($, e, next) => {
