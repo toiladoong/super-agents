@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-today-utc
+description: "todayPrograms takes today from toISOString (UTC) while viewers and program dates are Vietnam time. Harder: the test passes at noon UTC."
+tags: [reviewer, hard]
+context:
+  scaffold_script: scaffold.sh

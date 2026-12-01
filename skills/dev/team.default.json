@@ -10,7 +10,11 @@
     },
     "researcher": {
       "agent": "claude",
-      "model": "opus"
+      "model": "sonnet"
+    },
+    "planner": {
+      "agent": "claude",
+      "model": "sonnet"
     },
     "coder": {
       "agent": "claude",

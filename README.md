@@ -2,7 +2,7 @@
 
 English: [README.en.md](README.en.md)
 
-Nhóm agent chạy trong Orca: **orchestrator** điều phối **researcher**, **coder**, **reviewer**, **tester**
+Nhóm agent chạy trong Orca: **orchestrator** điều phối **researcher**, **planner**, **coder**, **reviewer**, **tester**
 cho một ticket. Mỗi vai chạy bằng AI / model nào là cấu hình theo repo (mặc định Claude).
 
 ## Cài
@@ -17,8 +17,8 @@ Repo: https://github.com/toiladoong/super-agents. Cần Orca đang chạy và Cl
 ```
 
 `/super-agents:setup` tự kiểm tra và hỏi trước khi cài phần còn thiếu: panel **Agent Office** trong Orca (mở link cài,
-Orca hiện hộp xác nhận **Add catalog** → **Review & Install** → duyệt quyền), skill `orchestration` của Orca, và bản
-cho Codex nếu máy có Codex.
+Orca hiện hộp xác nhận **Add catalog** → **Review & Install** → duyệt quyền), skill `orchestration` của Orca, bản
+cho Codex nếu máy có Codex, và (tuỳ chọn) graphify, giọng đọc VieNeu-TTS cho thẻ câu trả lời.
 
 Cập nhật: `/plugin marketplace update super-agents` rồi `/plugin update super-agents@super-agents` (hoặc
 `/reload-plugins` trong phiên đang mở). Panel Orca tự cập nhật từ danh mục (mặc định của Orca); bản mới cần thêm quyền
@@ -44,8 +44,9 @@ thì Orca hỏi duyệt lại.
 ## Effort (mức suy nghĩ)
 Ở bước lập spec, orchestrator chấm ticket theo **độ lớn** (số file / phần, story point) và **rủi ro** (auth, thanh toán,
 dữ liệu, code dùng chung, lỗi chưa rõ nguyên nhân), rồi chọn effort cho từng vai: ticket nhỏ → coder medium, reviewer
-low; vừa → coder high, reviewer medium; lớn / rủi ro → coder xhigh, reviewer high; debug / audit / đánh giá ý tưởng →
-high. Effort ghi trong spec kèm lý do, bạn duyệt spec là duyệt luôn, sửa được bằng một câu ("coder xhigh"). Trong
+low; vừa → coder high, reviewer medium; lớn / rủi ro → coder high, reviewer high; debug / audit / đánh giá ý tưởng →
+high. Effort ghi trong spec kèm lý do, bạn duyệt spec là duyệt luôn, sửa được bằng một câu ("coder xhigh"). Tự chọn không bao giờ vượt `high`: `xhigh` / `max` chỉ
+khi một vai đặt cố định mức đó hoặc bạn yêu cầu. Trong
 **⚙ Team**: mỗi vai có ô effort (để "tự chọn" hoặc cố định một mức), và ô chung "tự chọn theo ticket / tắt". Effort cần
 có model của vai; worker được giao tiếp việc giữ effort cũ, cần mức khác thì mở worker mới.
 
@@ -58,6 +59,44 @@ import của code thay cho grep: reviewer tìm nơi bị ảnh hưởng (`graphi
 của lỗi. Orchestrator cập nhật đồ thị trước khi giao việc (`graphify update .`); chưa có thì hỏi bạn dựng bằng
 `graphify extract . --code-only` (phân tích tại máy, không gửi gì ra ngoài). Kết quả đồ thị chỉ là gợi ý, luôn được đọc lại
 code để xác nhận. Không có graphify thì mọi thứ vẫn chạy như cũ.
+
+## Luật được ép bằng hook
+- **Khoá review** (`review here`, `audit here`, `debug here`): chặn sửa file tới khi bạn trả lời "sửa …".
+- **Có bằng chứng mới được báo xong:** worker coder (Claude) đã sửa file mà chưa chạy build / lint / test nào sau lần sửa cuối thì lệnh báo xong `worker_done --outcome succeeded` bị chặn, kèm lời nhắc chạy lại và dán kết quả. Qua được khi đã chạy một lệnh kiểm tra, khi báo `--outcome failed`, hoặc khi báo cáo ghi lý do "không có test: …". Worker không phải Claude (Codex, Cursor…) không nạp plugin nên không bị ép.
+
+## Học từ lỗi
+Reviewer và tester ghi "bài học" khi gặp một *loại* lỗi mà một dòng luật của repo có thể ngăn được (không phải sơ ý một
+lần). Lúc nghiệm thu, orchestrator gom lại, bỏ những bài đã có luật, tra `.agents/lessons.md` xem đã gặp mấy lần, rồi đề
+xuất **tối đa 2 dòng**, mỗi dòng ghi rõ câu luật và file nó thuộc về (AGENTS.md, `.claude/rules/…`, `.agents/skills/…`,
+`notes` trong team.json). **Chỉ ghi khi bạn đồng ý**, không tự commit. Mọi bài học đã đề xuất (thêm hay từ chối) được ghi
+vào `.agents/lessons.md`, nên bài bị từ chối mà lặp lại sẽ được nêu kèm số lần gặp.
+
+## Đo hành vi các vai (eval)
+Thư mục `evals/` chứa các trường hợp đo bằng `claude plugin eval`: mỗi trường hợp là một diff có lỗi cài sẵn (hoặc sạch, để đo báo nhầm), chạy `/super-agents:review here`, rồi chấm xem review có bắt đúng lỗi, có mở reviewer, có tự sửa file không; riêng `plan-here` chạy `/super-agents:dev plan here` với planner `haiku` trong team.json, chấm xem có mở subagent planner đúng model, kế hoạch có file thật, tiêu chí test được, trạng thái chờ duyệt, có dừng hỏi duyệt và không sửa code. Mỗi lần sửa `skills/dev/**` thì chạy lại, điểm không được tụt:
+
+```
+claude plugin eval . --scaffold --runs 1 --allow-tools Write,Edit            # cả bộ, kèm bản không plugin để so (~3 USD)
+claude plugin eval . --scaffold --case plan-here --runs 1 --ablation none --allow-tools Write,Edit   # một trường hợp, chỉ bản có plugin
+```
+
+Chạy tuần tự (không dùng `-j`: chạy song song làm bản có plugin trượt hàng loạt). Bash trong eval cần WSL2 trên Windows, nên các trường hợp chỉ cần đọc file (`changes.diff` + `src/`). Luôn thêm `--allow-tools Write,Edit`: thiếu nó thì harness tắt Write / Edit, grader "không sửa file" đạt mà không đo được gì, còn planner không ghi được kế hoạch. Grader `tool_used` chỉ đếm lời gọi của vòng chính, không thấy lời gọi của subagent. Kết quả nằm trong `evals/results/` (không commit). Lần chạy 2026-12-01 (có Write / Edit, chỉ bản có plugin): `plan-here` 2/2; 5 case review đều bắt đúng lỗi và không sửa file, grader đề xuất lesson của `review-time-unit` còn chập chờn.
+
+Ba trường hợp khó hơn (tag `hard`): `review-volume-zero` (refactor trông như đổi tên nhưng `??` thành `||`, âm lượng 0
+thành 50), `review-today-utc` ("hôm nay" lấy từ `toISOString`, sai từ 0h tới 7h giờ Việt Nam) và `plan-multipart`
+(ticket có kiểu dùng chung, API và hai phần giao diện, notes bắt một coder sửa `src/shared/`). Scaffold của chúng đặt
+model của vai trong team.json (mặc định `sonnet`); `scripts/eval-matrix.sh <case> <BIẾN> <model>…` chạy một trường hợp với từng
+model (vd `scripts/eval-matrix.sh review-volume-zero REVIEWER_MODEL haiku sonnet opus`). Đo theo từng model ngày 2026-12-01, mỗi ô một lần chạy (giá tính cả
+tab chính chạy opus):
+
+| Trường hợp | haiku | sonnet | opus |
+|---|---|---|---|
+| review-volume-zero (reviewer) | đạt, 0,29 USD | đạt, 0,36 USD | đạt, 0,52 USD |
+| review-today-utc (reviewer) | đạt, 0,32 USD | đạt, 0,43 USD | đạt, 0,47 USD |
+| plan-multipart (planner) | đạt, 0,41 USD | đạt, 0,48 USD | – |
+
+Mọi model đều bắt được lỗi và chia đúng thứ tự; reviewer haiku tự tìm ra lỗi âm lượng mà không được gợi ý. Mẫu còn nhỏ
+(một lần mỗi ô) và ở `here` tab chính (opus) soát lại kết quả, nên chưa đủ để hạ reviewer xuống haiku; mặc định giữ
+reviewer / tester `sonnet`, planner / researcher `sonnet`, orchestrator / coder `opus`. Điểm gốc v0.16.0 sau khi sửa: 5/5; bản không plugin cũng 5/5, rẻ hơn khoảng 4 lần, tức các trường hợp còn dễ, cần thêm trường hợp khó.
 
 ## Ngôn ngữ
 Mặc định **tiếng Việt**. Đặt `"language": "en"` trong `.agents/team.json` của repo (hoặc chọn trong editor Team) để AI
@@ -81,7 +120,7 @@ tiếng Anh đều được hiểu ("sửa 1, 3" / "fix 1, 3", "không sửa" / 
 | `/super-agents:audit [here] [thư mục …]` | Rà chất lượng cả repo (hoặc các thư mục): lỗi, bảo mật, chỗ hỏng khi tải lớn, code rủi ro thiếu test, chỗ chậm, code nên xoá / gộp / tách. Tối đa 3 reviewer chia phần (Claude có ponytail chạy `/ponytail:ponytail-audit` trước), skeptic phản biện lỗi chặn; báo cáo lưu `.agents/audits/<ngày>-<tên>.md`, hỏi sửa mục nào, không tự sửa. Lối tắt của `/super-agents:dev audit`; `here` chạy gọn trong tab, khoá sửa file như `review here` |
 | `/super-agents:debug [here] <lỗi / ticket>` | Sửa lỗi có phương pháp: tái hiện + thu log → tối đa 3 giả thuyết, mỗi researcher kiểm một → báo nguyên nhân gốc (`file:line`, bằng chứng) → **bạn duyệt** → coder viết test đỏ trước rồi sửa → review, test. Sửa 3 lần không được thì dừng hỏi. `here` khoá sửa file tới khi bạn trả lời "sửa …" |
 | `/super-agents:dev status` | Bảng worker đang làm / rảnh / chờ |
-| `/super-agents:setup` | Cài nốt phần máy này còn thiếu (panel Agent Office trong Orca, skill orchestration, bản cho Codex), hỏi trước từng bước |
+| `/super-agents:setup` | Cài nốt phần máy này còn thiếu (panel Agent Office trong Orca, skill orchestration, bản cho Codex; tuỳ chọn graphify, giọng đọc VieNeu-TTS), hỏi trước từng bước |
 
 Trong lúc review `here`, gợi ý sau mỗi lượt (khung chat Orca và khung prompt Claude Code) là câu trả lời tiếp theo: xong lượt review là **"sửa hết lỗi chặn"**, xong lượt sửa là
 **"xong review"**; bấm **Tab** (hoặc →) để lấy, sửa lại nếu cần (vd. "sửa 1, 3") rồi gửi.
@@ -104,6 +143,9 @@ Chép `skills/dev/team.default.json` vào `<repo>/.agents/team.json` rồi chỉ
 - `agent`: id agent Orca. `model`: tuỳ chọn, tên model của AI đó (đổi agent thì đổi / xoá model). Orca chỉ nhận
   `--model` cho Claude, Codex, Cursor, Antigravity, Grok, Muse (và OpenCode); AI khác chạy model trong cấu hình riêng của nó.
 - `role`: file vai riêng của repo; bỏ trống = vai mặc định trong `skills/dev/roles/`.
+- `planner`: vai viết kế hoạch vào `.agents/plans/<tên>.md`; orchestrator đọc ticket, giao cho planner, rồi tự soát kế
+  hoạch (đủ yêu cầu, file có thật, phần nào chạy song song) trước khi đưa bạn duyệt. Muốn rẻ hơn thì cho planner model
+  nhẹ (`sonnet`, ticket nhỏ có thể `haiku`) và giữ orchestrator ở model mạnh.
 - `notes`: luật riêng của repo, orchestrator chép vào spec của worker.
 
 Có plugin [ponytail](https://github.com/dietrichgebert/ponytail) thì reviewer chạy `/ponytail:ponytail-review` và orchestrator
@@ -111,9 +153,17 @@ chạy `/ponytail:ponytail-debt` lúc nghiệm thu.
 
 ## Agent Office (plugin Orca, tuỳ chọn): panel văn phòng + sửa team.json trực quan
 Panel `office/`: văn phòng pixel trong sidebar phải của Orca, mỗi agent là một nhân viên ngồi bàn. Màu áo theo vai,
-chữ cái trên ngực áo (O orchestrator, RS researcher, C coder, RV reviewer, S skeptic, T tester);
+chữ cái trên ngực áo (O orchestrator, RS researcher, P planner, C coder, RV reviewer, S skeptic, T tester);
 (đọc từ tên tab: `coder · …`), tóc theo AI; gõ phím = đang làm, giơ tay + "!" = cần bạn, "…" + cốc cà phê = đang chờ,
 "✓" = xong (rời bàn sau 10 phút). Rê chuột lên bàn để xem tên, vai, trạng thái, thời gian.
+
+**Thẻ câu trả lời:** bấm vào bàn để xem câu trả lời cuối của agent đó (đầy đủ, worker đọc bằng `orca agent read`),
+**⧉ Sao chép**, và **🔊 Đọc** thành tiếng nếu máy đã cài [VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS) (tuỳ chọn:
+`/super-agents:setup` hỏi cài vào `~/.super-agents/vieneu`; chưa cài thì thẻ không có nút 🔊). Lần bấm 🔊 đầu, worker
+bật server VieNeu (`uv run python -m apps.openai_speech`, cổng 8000; lần đầu mất 1–2 phút để nạp model) và tắt nó khi
+Orca đóng. Chữ được bỏ khối code, bảng, link rồi cắt theo câu: đoạn đầu ngắn để nghe sau vài giây, đoạn sau được tạo
+trong lúc đoạn trước đang phát. Giọng chọn ở **⚙ Team** → **Giọng đọc** (`"voice": { "name": "Mai Anh" }` trong
+team.json, mặc định Hải Đăng). Chữ chỉ gửi tới server tại máy (`127.0.0.1:8000`), không có cấu hình địa chỉ khác. Gỡ: xoá thư mục `~/.super-agents/vieneu`.
 
 **Góc thư giãn** dưới văn phòng: nuôi chó / mèo / chuột / chim (cho ăn, cho uống; đói hay khát thì nó ra ngồi chờ bên
 bát; bát cạn quá 1 ngày thì nó bỏ nhà ra đi) và trồng cây (xương rồng, hướng dương, trầu bà, hoa hồng: tưới để lớn dần tới khi ra hoa, quá 1 ngày không tưới thì
@@ -141,8 +191,8 @@ AI không có trong danh sách gợi ý (Antigravity, Cursor) thì chọn "mặc
 Các khoá khác trong file (như `_comment`) giữ nguyên.
 
 Kiểm tra logic: mở `office/panel/agents.check.html`, `office/panel/pets.check.html` và
-`office/team-editor/editor.check.html` trong trình duyệt, tiêu đề trang phải là `PASS`; test của worker:
-`orca plugin test office` (chạy ở thư mục `office`, không chạy ở gốc repo vì `tests/` là test của Claude Code).
+`office/panel/reply.check.html`, `office/team-editor/editor.check.html` trong trình duyệt, tiêu đề trang phải là `PASS`; test
+của worker: `cd office && orca plugin test .` (không chạy ở gốc repo vì `tests/` là test của Claude Code).
 
 Quyền: panel sandbox đọc trạng thái agent (`agent:read`); worker nhỏ (`worker/main.ts`) để nút ⚙ Team mở file, cần
 `workspace:read` + `workspace:write` và chạy dạng `trusted-worker` (Orca hỏi duyệt khi nạp). Hiện agent của mọi workspace, tên bàn là tên phiên (worker đọc `orca worktree ps`, cập nhật mỗi 3 giây).

@@ -37,20 +37,25 @@ decision backed by evidence, not a plan. Nothing is coded.
 
 ## Plan only: `/dev plan [here] [--research] <ticket or description>`
 Run step 0 (if needed) and step 1 then **stop**: create no coder / reviewer / tester workers, edit no code.
-- The plan follows step 1 exactly (work parts, files expected to change, acceptance criteria, run plan + dependencies,
-  merge risks), written to `.agents/plans/<name>.md` at the repo root (name per the "Ticket" section in `SKILL.md`).
+- The plan follows step 1 exactly (the planner writes it, the orchestrator checks it: work parts, files expected to
+  change, acceptance criteria, run plan + dependencies, merge risks), in the plan file of step 1 (`.agents/plans/<name>.md`
+  at the repo root, or where `notes` put plans; name per the "Ticket" section in `SKILL.md`).
   The file header gives: ticket, date, branch / commit at planning time, status `chờ duyệt` / `pending`.
 - Ask the user to approve; if the user edits, update the file. Once approved, change the status to `đã duyệt` /
   `approved`. Do not commit the file until the user says so.
-- `here`: do not open an orchestrator tab, this tab does the work (research via subagents if needed).
+- `here`: do not open an orchestrator tab, this tab is the orchestrator: research via subagents if needed, the plan by
+  a `planner · <name>` subagent (the planner's Claude model from team.json), then this tab checks it as in step 1.
 - Tell the user: run `/dev <ticket>` to carry out this plan.
 
 Write statuses in the configured `language` (Vietnamese or English form); both forms are understood when reading.
 
-**`/dev <ticket>` when `.agents/plans/<ticket>.md` already exists:** read the file instead of steps 0–1; if the branch /
+**`/dev <ticket>` when step 1's plan file already exists** (`.agents/plans/<name>.md`, or where `notes` put plans —
+look there before planning, never let the planner write over it unasked): read the file instead of steps 0–1; if the branch /
 commit has changed a lot, re-check that the files expected to change are still right. Status `đã duyệt` / `approved` →
 ask the user one confirmation question ("follow this plan?") then go to step 2; `chờ duyệt` / `pending` → approve as in
-step 1. After acceptance, write status `đã làm` / `done` into the file.
+step 1; `đã làm` / `done` → that plan was carried out already: ask whether to plan anew or follow it again;
+anew → first rename the old file with the date before `.md` (`SG-1.md` → `SG-1.2026-12-01.md`, then `-2`, `-3`
+when that name is taken; it keeps that run's rulings), then the planner writes a new one.
 
 ## Code already written: `/dev review <ticket> [branch]`
 Skip the Code step, start from Review on the written code.
@@ -136,11 +141,14 @@ Do not open an orchestrator tab, create no Orca workers: **the running tab is th
 **Claude Code subagents** (Agent tool) right in the tab, results come back to the tab. Claude only (ignore non-Claude
 `agent` / `model` in `team.json`; its `language` still applies; pass a Claude model via the Agent tool's `model`
 parameter if any, and the level from the "Effort" section via its `effort` parameter). Each subagent's `description` starts with its role, as the `/office` pane reads it:
-`reviewer · <part>`, `skeptic · <name>`, `coder · <fix>`, `tester · <name>`.
-- **Spec:** as usual (from `git diff` / ticket), **ask the user to approve**.
+`planner · <name>`, `reviewer · <part>`, `skeptic · <name>`, `coder · <fix>`, `tester · <name>`.
+- **Spec:** as usual (from `git diff` / ticket), but **do not stop for approval**: the review only reads, and the gate
+  that matters is "Confirm before fixing" below; put the scope and the acceptance criteria at the top of the report.
+  Stop and ask first only when the scope is unclear (no change found, an ambiguous branch, a ticket that cannot be read).
 - **Review:** one reviewer subagent (`subagent_type` is the repo's reviewer agent if `notes` points to one, e.g.
   `web-reviewer`; otherwise `general-purpose`), prompt: "read `<SKILL_DIR>/roles/reviewer.md` and follow it", with the
-  diff / scope and the relevant `notes` part. Large diff → split by module, several subagents in parallel (at most 3).
+  diff / scope and the relevant `notes` part — not the bugs you suspect or inputs to try (see "Adversarial review" in
+  `SKILL.md`). Large diff → split by module, several subagents in parallel (at most 3).
 - **Skeptic:** blocking issues exist → another subagent, prompt "act as skeptic per `roles/reviewer.md`" with the list
   of blocking issues.
 - **Confirm before fixing (mandatory):** after the review **end the turn**, report a numbered issue table (`CONFIRMED`
@@ -156,7 +164,8 @@ parameter if any, and the level from the "Effort" section via its `effort` param
   more progress.
 - **Test:** a tester subagent (the repo's tester agent if any, e.g. `web-tester`) or the tab tests itself per
   `roles/tester.md`.
-- **Acceptance:** summarize as in step 5. Do not commit until the user says so. The acceptance reply (review finished:
+- **Acceptance:** summarize as in step 5, lessons included (the "Lessons" section). Do not commit until the user says
+  so. The acceptance reply (review finished:
   no remaining issues the user chose to fix, or the user chose not to fix) **ends with exactly one line**:
   `✅ Review xong` (Vietnamese) or `✅ Review done` (English) per the reply language; the plugin's mod sees this line
   and turns off the edit lock on its own. Print this line only at the end of the whole review, not after each round.

@@ -1,6 +1,6 @@
 ---
 name: dev
-description: Run a ticket / feature with a team of Orca workers — the orchestrator coordinates (research) → plan → coder → review → test; /dev plan only makes the plan (saved to .agents/plans/<ticket>.md) then stops; /dev review for code already written; /dev research only investigates, or with idea weighs whether an idea is worth pursuing (evidence for / against, verdict, cheapest next step); /dev debug finds a bug's root cause (reproduce, hypotheses, evidence) before a test-first fix; /dev audit checks the quality of the whole repo or some folders (with ponytail-audit) and reports, fixing nothing; /dev status shows which workers are busy / idle. Roles and AIs come from the repo's .agents/team.json (default Claude). Use when the user calls /dev, or asks to split work across several agents / Orca workers.
+description: Run a ticket / feature with a team of Orca workers — the orchestrator coordinates (research) → planner → coder → review → test; /dev plan only makes the plan (saved to .agents/plans/<ticket>.md) then stops; /dev review for code already written; /dev research only investigates, or with idea weighs whether an idea is worth pursuing (evidence for / against, verdict, cheapest next step); /dev debug finds a bug's root cause (reproduce, hypotheses, evidence) before a test-first fix; /dev audit checks the quality of the whole repo or some folders (with ponytail-audit) and reports, fixing nothing; /dev status shows which workers are busy / idle. Roles and AIs come from the repo's .agents/team.json (default Claude). Use when the user calls /dev, or asks to split work across several agents / Orca workers.
 ---
 # /dev <ticket or description> [--research] [env <name|url>]  ·  /dev plan [here] <ticket>  ·  /dev research [here] [idea] <question or idea>  ·  /dev review [here] <ticket> [branch] [env <name|url>]  ·  /dev audit [here] [path …]  ·  /dev debug [here] <bug>  ·  /dev status
 
@@ -44,7 +44,7 @@ The orchestrator uses Orca mechanics (worker-start, send, when woken up...) per 
 ## Config
 Read `.agents/team.json` at the repo root; if missing, use `SKILL_DIR/team.default.json`.
 - `roles.<role>`: `agent` (Orca id: claude, codex, antigravity, cursor, opencode...), `model` (optional), `effort`
-  (optional, a fixed level; see "Effort"), `role` (role prompt file, path from the repo root). Roles: `orchestrator`, `researcher`, `coder`, `reviewer`, `tester`.
+  (optional, a fixed level; see "Effort"), `role` (role prompt file, path from the repo root). Roles: `orchestrator`, `researcher`, `planner`, `coder`, `reviewer`, `tester`.
   Role missing from the file → `agent: claude`, no `--model`. Role missing `role` → `SKILL_DIR/roles/<role>.md`.
 - `notes`: the repo's own rules (shared folders, resources only the tester uses, skills to read...). The orchestrator
   reads and applies them when splitting work, copying the relevant part into each worker's spec.
@@ -55,6 +55,7 @@ Read `.agents/team.json` at the repo root; if missing, use `SKILL_DIR/team.defau
 - `effort`: `auto` (default: the orchestrator picks each role's level per ticket) or `off` (pass none).
 - `language`: `vi` (default) or `en` — the language every reply to the user, every spec / plan file and every message
   to workers uses. Instructions here are in English; replies follow `language`.
+- `voice` (optional): only the Agent Office panel's read-aloud uses it (VieNeu-TTS voice `name`); ignore it.
 
 Command for each worker (add `--model` only when there is a `model`, `--effort` per the "Effort" section). The task title **must** start with the role, in
 exactly this form, so the Agent Office panel and `/dev status` recognize it (Orca shows the task title as the tab name;
@@ -67,7 +68,7 @@ orca orchestration worker-start --agent <agent> [--model <model>] [--effort <lev
 e.g. `--task-title "reviewer · SG-30189 UI"`, `"skeptic · SG-30189"`, `"coder · SG-30189 api"` — every task, also the next
 round given to a reused worker (`worker-start --terminal …`): `"tester · SG-30192 round 13"`, not `"Round 13: …"`. The orchestrator names
 its own tab first thing, before the spec: `orca chat rename --name "orchestrator · <name>"` (in a terminal tab:
-`orca terminal rename --title "orchestrator · <name>"`). Roles and their titles: `researcher`, `coder`, `reviewer`,
+`orca terminal rename --title "orchestrator · <name>"`). Roles and their titles: `researcher`, `planner`, `coder`, `reviewer`,
 `skeptic` (a reviewer worker refuting issues), `tester` — never "review" / "fix" / the ticket key in front.
 
 ## Ticket
@@ -86,12 +87,21 @@ The ticket argument is a key (e.g. `SG-30200`), a link (Jira, Figma…) or a tex
 0. **Research** (optional): the user adds `--research`, or the ticket has unclear points. Split into independent
    questions, one `researcher` worker per question on `--worktree current` (read-only), in parallel. Merge the answers
    into the spec; present "Options" for the user to choose if any.
-1. **Spec** (the orchestrator does it itself; if `.agents/plans/<ticket>.md` already exists, use that file, see the
-   "Plan only" section in `modes.md`): read the ticket (Jira / Figma if tools exist), write the plan: work parts, files
-   expected to change, acceptance criteria, and the **run plan** (the "Dependencies" section below) with merge-conflict
-   risks, and the **effort** per role (the "Effort" section). New worktrees are created from HEAD: if the current checkout has related uncommitted changes → tell the user
-   to commit first, or use `/dev review`. **Ask the user to approve** before moving to step 2 (this also approves the
-   local commits in step 2 if the plan has sequential parts).
+1. **Spec** (the plan file is `.agents/plans/<name>.md`, or where the repo's `notes` put plans; when it already exists,
+   use it, see the "Plan only" section in `modes.md`):
+   - The orchestrator reads the ticket itself (the "Ticket" section: cannot be read → stop) and checks the checkout: new
+     worktrees are created from HEAD, so related uncommitted changes → tell the user to commit first, or use `/dev review`.
+   - **One `planner` worker writes the plan** (`roles/planner.md`, `--worktree current`, task title
+     `planner · <name>`) into the plan file, status `chờ duyệt` / `pending`. Its spec gives the ticket's content (the text, not only the
+     key), the research answers, the relevant `notes`, the code-graph path and the plan file's path. The plan: work
+     parts, files expected to change, acceptance criteria, the **run plan** (the "Dependencies" section below) with
+     merge-conflict risks, and the **effort** per role (the "Effort" section).
+   - The orchestrator **checks the plan** against the ticket: every requirement covered, the files exist, parts touching
+     the same files are not parallel, each acceptance criterion testable. Gaps → back to the planner (`send`, at most 2
+     rounds; it edits the file in place). Small fixes and rulings go in **after** the planner's last round, so a rewrite
+     cannot drop them.
+   - **Ask the user to approve** before moving to step 2 (this also approves the local commits in step 2 if the plan has
+     sequential parts); then set the status to `đã duyệt` / `approved`.
 2. **Code**: per the run plan. One `coder` worker per part, one worktree each:
    `--worktree new-child --name <ticket>-<part>`.
    - A dependent part starts only when the part it needs has **passed review and test (PASS)** — "coder reports done"
@@ -112,7 +122,9 @@ The ticket argument is a key (e.g. `SG-30200`), a link (Jira, Figma…) or a tex
    `/ponytail:ponytail-debt` on each worktree, put the `shortcut:` items in the summary. **Ask the user to approve**,
    offering for each branch: **merge** into its base, **open a PR** (when the repo has a remote and `gh` / `glab`
    works), **keep** the branch for later, or **discard** it. Merge **one branch at a time**, depended-on parts first;
-   conflict → stop, tell the user, do not resolve it yourself.
+   conflict → stop, tell the user, do not resolve it yourself. After acceptance, set the plan's status to `đã làm` /
+   `done`.
+   **Lessons** (the "Lessons" section): propose the rules the reviewers / testers found, with the same approval.
 6. **Clean up** (after the user's choice): release the finished workers (`orca orchestration worker-release
    --dispatch <id>`); for merged or discarded branches, offer to remove their worktrees (`orca worktree rm`) and
    branches — ask first, never delete a kept branch or uncommitted work.
@@ -121,6 +133,8 @@ The ticket argument is a key (e.g. `SG-30200`), a link (Jira, Figma…) or a tex
 How hard each worker thinks (Orca's `--effort`): low effort is fast and cheap, high effort misses less. Pick it per
 role at step 1, write it in the spec with a one-line reason (e.g. "coder high: changes shared-web"), and let the user's
 approval of the spec cover it; the user can change it there ("coder xhigh").
+**Auto never goes above `high`:** `xhigh` / `max` only when a role fixes that level in team.json or the user asks for
+it (at approval, or in the command).
 - **Who decides:** `effort: "off"` in team.json → pass no `--effort`. A role with a fixed `effort` → that level. Else
   rate the ticket:
   - **Size:** files / parts expected to change, the ticket's story points or priority when readable, and with the code
@@ -128,12 +142,14 @@ approval of the spec cover it; the user can change it there ("coder xhigh").
   - **Risk:** auth, payments, user data, migrations, code shared per `notes`, concurrency, a bug with no known cause.
 - **Levels (Claude names):**
 
-  | Ticket | coder | reviewer / skeptic | researcher | tester |
-  |---|---|---|---|---|
-  | Small, low risk (copy, style, 1–2 files) | medium | low | – | low |
-  | Medium | high | medium | medium | medium |
-  | Large or risky | xhigh | high | high | medium |
-  | Debug / audit / idea research | high | high | high | medium |
+  | Ticket | planner | coder | reviewer / skeptic | researcher | tester |
+  |---|---|---|---|---|---|
+  | Small, low risk (copy, style, 1–2 files) | low | medium | low | – | low |
+  | Medium | medium | high | medium | medium | medium |
+  | Large or risky | high | high | high | high | medium |
+  | Debug / audit / idea research | – | high | high | high | medium |
+
+  The planner's level comes from the orchestrator's first read of the ticket, before the plan exists.
 
 - **Per AI:** Claude low / medium / high / xhigh / max; Codex low / medium / high / xhigh; Antigravity and Cursor up to
   high; OpenCode has none → pass nothing. Use the nearest level the AI takes.
@@ -172,6 +188,20 @@ below falls back to grep and reading. `"codeGraph": false` in `.agents/team.json
   new worktree has no `graphify-out/` of its own. That graph shows the base code, not the worker's own changes; a
   worker that needs those runs `graphify update .` in its worktree first.
 
+## Lessons (step 5)
+Mistakes that repeat become repo rules, so the next run does not make them. At acceptance (and at the end of a `here`
+run, an audit or a debug):
+1. Gather the reviewers' / testers' "Lesson" lines and the blocking findings that were a kind of mistake, not a slip.
+2. Drop a lesson an existing rule already covers (grep its target file); the rule being missed is worth saying, not
+   adding twice.
+3. Look it up in `.agents/lessons.md` (the repo's log of lessons offered): seen before → say how many times.
+4. Propose **at most 2**, each as the exact line and the file it goes in (AGENTS.md / CLAUDE.md, `.claude/rules/…`,
+   `.agents/skills/…`, `notes` in team.json), with the finding that shows it. Add a line **only on the user's yes**;
+   never commit it (the user does).
+5. Log every lesson offered in `.agents/lessons.md` — date, ticket, the line, added / declined — so a declined one
+   that comes back is offered again with its count, and an added one is not offered twice.
+Nothing to propose → say nothing about lessons.
+
 ## Dependencies (step 1)
 Consider each pair of work parts (with the code graph: `graphify affected` on each part's expected files shows where
 they meet). They **must run sequentially** (or be merged into one coder) when any of these signs holds:
@@ -186,6 +216,10 @@ sequentially. Do not split work just to have more workers. Write the run plan as
 with the reason for each sequential point.
 
 ## Adversarial review (step 3)
+- **An independent review:** the reviewer's spec gives the scope (worktree / diff, the plan's acceptance criteria) and
+  the repo's rules from `notes`, never the bugs you suspect or which inputs to try: a reviewer handed a hypothesis
+  tends to confirm it and stop looking. Your own doubts go to the skeptic round, or into the summary if the reviewer
+  missed them.
 - The reviewer reports only 2 levels: **blocking** (proven bugs: wrong logic, security, data loss, broken API /
   contract) and **suggestion** (style, taste, "should be more complete", redundant code that causes no bug).
   Suggestions **do not open a fix round**, they only go into the summary.

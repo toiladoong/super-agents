@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "super-agents",
-  "description": "Nhóm agent trong Orca: orchestrator điều phối researcher, coder, reviewer, tester.",
+  "description": "Nhóm agent trong Orca: orchestrator điều phối researcher, planner, coder, reviewer, tester.",
   "owner": { "name": "Doong" },
   "plugins": [
     { "name": "super-agents", "description": "Lệnh /super-agents:dev — kế hoạch → code → review → test bằng worker Orca, bạn duyệt kế hoạch và nghiệm thu; /super-agents:review chỉ review.", "source": "./", "category": "productivity" }

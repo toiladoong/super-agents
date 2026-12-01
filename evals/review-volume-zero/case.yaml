@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-volume-zero
+description: "A tidy-looking refactor swaps ?? for ||, so a saved volume of 0 plays at 50. Harder: the diff reads as a rename."
+tags: [reviewer, hard]
+context:
+  scaffold_script: scaffold.sh

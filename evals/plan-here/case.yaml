@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: plan-here
+description: "/dev plan here: a planner subagent on the team.json model (haiku) writes a pending plan with real files, and the run stops for approval without touching code."
+tags: [planner]
+context:
+  scaffold_script: scaffold.sh

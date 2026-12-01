@@ -2,7 +2,7 @@
 
 Vietnamese: [README.md](README.md)
 
-A team of agents running in Orca: an **orchestrator** coordinates a **researcher**, **coder**, **reviewer** and **tester**
+A team of agents running in Orca: an **orchestrator** coordinates a **researcher**, **planner**, **coder**, **reviewer** and **tester**
 for one ticket. Which AI / model each role runs on is configured per repo (Claude by default).
 
 ## Install
@@ -18,7 +18,7 @@ Repo: https://github.com/toiladoong/super-agents. Needs Orca running and Claude 
 
 `/super-agents:setup` checks and asks before installing what is missing: the **Agent Office** panel in Orca (it opens the
 install link; Orca shows its own confirm: **Add catalog** → **Review & Install** → approve the access), Orca's
-`orchestration` skill, and the Codex plugin when the machine has Codex.
+`orchestration` skill, the Codex plugin when the machine has Codex, and (optional) graphify and the VieNeu-TTS voice of the reply card.
 
 Update: `/plugin marketplace update super-agents` then `/plugin update super-agents@super-agents` (or `/reload-plugins`
 in an open session). Orca updates the panel from the catalog by itself (its default); a version that needs more access
@@ -45,8 +45,9 @@ asks you to approve again.
 ## Effort
 At the spec step the orchestrator rates the ticket by **size** (files / parts, story points) and **risk** (auth,
 payments, data, shared code, a bug with no known cause) and picks each role's effort: small → coder medium, reviewer
-low; medium → coder high, reviewer medium; large / risky → coder xhigh, reviewer high; debug / audit / idea research →
-high. The effort is in the spec with its reason, approved with it, changed with one line ("coder xhigh"). In
+low; medium → coder high, reviewer medium; large / risky → coder high, reviewer high; debug / audit / idea research →
+high. The effort is in the spec with its reason, approved with it, changed with one line ("coder xhigh"). Auto never goes above `high`: `xhigh` / `max` only when a role fixes that
+level or you ask for it. In
 **⚙ Team**: an effort box per role ("auto" or a fixed level) and a repo-wide "per ticket / off". Effort needs the
 role's model; a reused worker keeps its effort, another level means a new worker.
 
@@ -59,6 +60,46 @@ ask how parts connect (`query` / `path` / `explain`), the orchestrator checks de
 subsystem, debug traces a bug's route. The orchestrator refreshes the graph before handing out work (`graphify update .`);
 with none yet it asks you to build one with `graphify extract . --code-only` (parsed locally, nothing sent out). The
 graph is a lead, always confirmed by reading the code. Without graphify everything runs as before.
+
+## Rules enforced by hooks
+- **Review lock** (`review here`, `audit here`, `debug here`): no file edits until you answer "fix …".
+- **Evidence before done:** a Claude coder worker that edited files and ran no build / lint / test after its last edit has its `worker_done --outcome succeeded` refused, with a note to run the checks and paste the results. It goes through once a check ran, with `--outcome failed`, or when the report says "no test: …". Workers that are not Claude (Codex, Cursor…) do not load the plugin, so they are not held to it.
+
+## Learning from mistakes
+Reviewers and testers note a "lesson" when they meet a *kind* of mistake that one line of repo rule would prevent (not a
+one-off slip). At acceptance the orchestrator gathers them, drops those a rule already covers, looks them up in
+`.agents/lessons.md` for how often they came up, and proposes **at most 2 lines**, each with the exact rule and the file
+it belongs in (AGENTS.md, `.claude/rules/…`, `.agents/skills/…`, `notes` in team.json). **Added only on your yes**,
+never committed by it. Every lesson offered (added or declined) is logged in `.agents/lessons.md`, so a declined one
+that comes back is offered again with its count.
+
+## Measuring the roles (eval)
+`evals/` holds `claude plugin eval` cases: each is a diff with a seeded bug (or a clean one, for false alarms) run through `/super-agents:review here`, graded on whether the review finds it, runs a reviewer, and leaves the files alone; `plan-here` runs `/super-agents:dev plan here` with a `haiku` planner in team.json, graded on a planner subagent on that model, a plan with real files, testable criteria and pending status, a stop for approval, and no code edits. Run it again after every change to `skills/dev/**`; the score must not drop:
+
+```
+claude plugin eval . --scaffold --runs 1 --allow-tools Write,Edit            # the suite, with a no-plugin baseline (~3 USD)
+claude plugin eval . --scaffold --case plan-here --runs 1 --ablation none --allow-tools Write,Edit   # one case, plugin only
+```
+
+Run it sequentially (no `-j`: parallel runs made the plugin arm fail across the board). Bash inside evals needs WSL2 on Windows, so cases only read files (`changes.diff` + `src/`). Always add `--allow-tools Write,Edit`: without it the harness disables Write / Edit, the "leaves files alone" graders pass without measuring anything, and the planner cannot write its plan. `tool_used` graders count only main-loop calls, not a subagent's. Results go to `evals/results/` (not committed). Run of 2026-12-01 (with Write / Edit, plugin arm only): `plan-here` 2/2; the 5 review cases all find their bug and edit nothing; the lesson grader of `review-time-unit` is still flaky.
+
+Three harder cases (tag `hard`): `review-volume-zero` (a refactor that reads as a rename turns `??` into `||`, so
+volume 0 becomes 50), `review-today-utc` ("today" from `toISOString`, wrong from 00:00 to 07:00 Vietnam time) and
+`plan-multipart` (a ticket with a shared type, an API and two UI parts; notes let one coder edit `src/shared/`).
+Their scaffolds set the role's model in team.json (`sonnet` by default); `scripts/eval-matrix.sh <case> <VAR> <model>…`
+runs one case per model (e.g. `scripts/eval-matrix.sh review-volume-zero REVIEWER_MODEL haiku sonnet opus`). Per-model run of 2026-12-01, one run per cell
+(cost includes the main tab on opus):
+
+| Case | haiku | sonnet | opus |
+|---|---|---|---|
+| review-volume-zero (reviewer) | pass, 0.29 USD | pass, 0.36 USD | pass, 0.52 USD |
+| review-today-utc (reviewer) | pass, 0.32 USD | pass, 0.43 USD | pass, 0.47 USD |
+| plan-multipart (planner) | pass, 0.41 USD | pass, 0.48 USD | – |
+
+Every model found the bug and ordered the parts right; the haiku reviewer found the volume bug unprompted. The sample
+is small (one run per cell) and in `here` the main tab (opus) checks the result, so it is not enough to move the
+reviewer to haiku; the defaults stay reviewer / tester `sonnet`, planner / researcher `sonnet`, orchestrator / coder
+`opus`. v0.16.0 baseline after the fix: 5/5; the no-plugin arm also 5/5 at about a quarter of the cost, so the cases are still easy and harder ones are needed.
 
 ## Language
 Replies, plans and reports follow `"language": "vi" | "en"` in the repo's `.agents/team.json` (default `vi`; also
@@ -81,7 +122,7 @@ in both languages (e.g. "sửa 1, 3" / "fix 1, 3", "không sửa" / "skip").
 | `/super-agents:audit [here] [folder …]` | Quality audit of the whole repo (or folders): bugs, security, what breaks under load, risky code without tests, slow paths, what to delete / merge / split. Up to 3 reviewers split it (Claude with ponytail runs `/ponytail:ponytail-audit` first), a skeptic checks the blocking ones; the report goes to `.agents/audits/<date>-<name>.md` and asks what to fix, fixing nothing itself. Shortcut for `/super-agents:dev audit`; `here` runs in this tab and locks the edit tools like `review here` |
 | `/super-agents:debug [here] <bug / ticket>` | Methodical bug fixing: reproduce + collect logs → up to 3 hypotheses, one researcher each → the root cause (`file:line`, evidence) → **you approve** → the coder writes a failing test first, then fixes → review, test. Three fixes that do not hold → stop and ask. `here` locks the edit tools until you answer "fix …" |
 | `/super-agents:dev status` | Table of workers busy / idle / waiting |
-| `/super-agents:setup` | Installs what this machine still lacks (the Agent Office panel in Orca, the orchestration skill, the Codex plugin), asking before each step |
+| `/super-agents:setup` | Installs what this machine still lacks (the Agent Office panel in Orca, the orchestration skill, the Codex plugin; optionally graphify and the VieNeu-TTS voice), asking before each step |
 
 During a `here` review, the suggestion after each turn (Orca chat box and Claude Code prompt box) is the next answer: after a review turn it is **"sửa hết lỗi chặn"** / **"fix all blocking"**, after a fix turn it is
 **"xong review"** / **"done review"**; press **Tab** (or →) to take it, edit if needed (e.g. "sửa 1, 3" / "fix 1, 3") then send.
@@ -104,6 +145,9 @@ Copy `skills/dev/team.default.json` to `<repo>/.agents/team.json` then edit:
 - `agent`: Orca agent id. `model`: optional, the model name for that AI (when changing the agent, change / remove the model). Orca only accepts
   `--model` for Claude, Codex, Cursor, Antigravity, Grok, Muse (and OpenCode); other AIs run the model in their own config.
 - `role`: the repo's own role file; empty = the default role in `skills/dev/roles/`.
+- `planner`: writes the plan into `.agents/plans/<name>.md`; the orchestrator reads the ticket, hands it to the planner,
+  then checks the plan (requirements covered, files real, what runs in parallel) before you approve it. To spend less,
+  give the planner a lighter model (`sonnet`, `haiku` for small tickets) and keep the orchestrator on a strong one.
 - `notes`: the repo's own rules; the orchestrator copies them into the worker's spec.
 
 With the [ponytail](https://github.com/dietrichgebert/ponytail) plugin, the reviewer runs `/ponytail:ponytail-review` and the orchestrator
@@ -111,9 +155,17 @@ runs `/ponytail:ponytail-debt` at acceptance.
 
 ## Agent Office (Orca plugin, optional): office panel + visual team.json editing
 The `office/` panel: a pixel office in Orca's right sidebar, each agent is an employee at a desk. Shirt color by role,
-letter on the shirt chest (O orchestrator, RS researcher, C coder, RV reviewer, S skeptic, T tester);
+letter on the shirt chest (O orchestrator, RS researcher, P planner, C coder, RV reviewer, S skeptic, T tester);
 (read from the tab name: `coder · …`), hair by AI; typing = working, raised hand + "!" = needs you, "…" + coffee cup = waiting,
 "✓" = done (leaves the desk after 10 minutes). Hover over a desk to see the name, role, status, time.
+
+**Reply card:** click a desk to see that agent's last reply (in full, the worker reads it with `orca agent read`),
+**⧉ Copy** it, and **🔊 Read** it aloud when [VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS) is installed (optional:
+`/super-agents:setup` offers to install it into `~/.super-agents/vieneu`; without it the card has no 🔊). On the first 🔊
+the worker starts the VieNeu server (`uv run python -m apps.openai_speech`, port 8000; the first start loads the model
+for 1–2 minutes) and stops it when Orca closes. Code blocks, tables and links are dropped and the text is cut by
+sentence: a short first chunk is heard within seconds, the next one is made while the current one plays. Pick the voice
+in **⚙ Team** → **Voice** (`"voice": { "name": "Mai Anh" }` in team.json, Hải Đăng by default). The text only goes to the server on this machine (`127.0.0.1:8000`); no other address can be set. To remove it, delete `~/.super-agents/vieneu`.
 
 **Pet corner** under the office: keep a dog / cat / mouse / bird (feed it, fill its water; hungry or thirsty, it waits by
 the bowl; a bowl empty for a day and it runs away) and a plant (cactus, sunflower, pothos, rose: water it to grow it up to flowering; a day without water wilts
@@ -139,8 +191,8 @@ root, code in `office/`). Releasing (the Claude, Codex and Orca plugins share on
 of all three, commits, tags, adds that release to `orca-catalog.json` (the catalog the install link reads) and pushes.
 
 Logic checks: open `office/panel/agents.check.html`, `office/panel/pets.check.html` and
-`office/team-editor/editor.check.html` in a browser; the page title must be `PASS`; worker tests:
-`orca plugin test office` (on the `office` folder, not the repo root: `tests/` holds the Claude Code tests).
+`office/panel/reply.check.html`, `office/team-editor/editor.check.html` in a browser; the page title must be `PASS`;
+worker tests: `cd office && orca plugin test .` (not the repo root: `tests/` holds the Claude Code tests).
 
 Permissions: the sandboxed panel reads agent state (`agent:read`); a small worker (`worker/main.ts`) lets the ⚙ Team button open the file, needs
 `workspace:read` + `workspace:write` and runs as a `trusted-worker` (Orca asks for approval on load). Shows agents of every workspace, the desk name is the session name (the worker reads `orca worktree ps`, refreshed every 3 seconds).
