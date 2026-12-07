@@ -8,7 +8,7 @@ import { TEAM_FILE, TEXT, languageOf } from './i18n'
 import type { Lang } from './i18n'
 import { DENY_REASON, afterPrompt, afterReviewCommand, afterTurn, guardStatus, isLockedEdit, suggestionAfterTurn } from './review-guard'
 import type { ReviewGuard } from './review-guard'
-import { NO_WORKER, afterCommand, afterEdit, afterPrompt as evidenceAfterPrompt, refusalReading } from './evidence-guard'
+import { NO_WORKER, afterCommand, afterEdit, afterPrompt as evidenceAfterPrompt, isSuccessReport, refusalReading } from './evidence-guard'
 import { NO_APPROVAL, approvalOf, deployRefusal, targetsOf } from './deploy-guard'
 import { elapsed, officeSvg } from './office-svg'
 
@@ -150,7 +150,10 @@ export const register: Register = (on) => {
     }
     const ran = await next(e)
     // An edit that went through makes the earlier checks stale.
-    if (EDITS.has(e.tool) && ran.deny === undefined && ran.isError !== true) await update($, evidenceGuard, afterEdit)
+    if (EDITS.has(e.tool) && ran.deny === undefined && ran.isError !== true) {
+      const { file_path, notebook_path } = e as { file_path?: unknown; notebook_path?: unknown }
+      await update($, evidenceGuard, (guard) => afterEdit(guard, String(file_path ?? notebook_path ?? '')))
+    }
     return ran
   })
 
@@ -159,7 +162,9 @@ export const register: Register = (on) => {
     on('tool.call', { tool }, async ($, e, next) => {
       const command = String((e as { command?: unknown }).command ?? '')
       // A report sent from a file (--body-file, $(cat …), Get-Content …) is read and held to the same rules.
-      const reason = await refusalReading(await read($, evidenceGuard), command, (path) => $.fs.read(path))
+      // The worktree, to tell the report file and files outside it from code edits.
+      const root = isSuccessReport(command) ? await Promise.resolve().then(() => $.session.root()).catch(() => undefined) : undefined
+      const reason = await refusalReading(await read($, evidenceGuard), command, (path) => $.fs.read(path), root)
       if (reason) return { deny: reason }
       const ran = await next(e)
       // Once the command ran, a failure here only loses this update: it must not reach the .catch below, which would

@@ -10,9 +10,13 @@ export type EvidenceGuard = {
   role: 'coder' | null // set once, from the worker's task prompt
   hasEdited: boolean
   checks: string[] // the checks run since the last edit, as `checkOf` gives them
+  // The files edited since the last check ('' when not known), and what held before them: editing only the report file
+  // itself or files outside the worktree is no code edit (`withoutReportEdits`).
+  edits: string[]
+  before: { hasEdited: boolean; checks: string[] } | null
 }
 
-export const NO_WORKER: EvidenceGuard = { role: null, hasEdited: false, checks: [] }
+export const NO_WORKER: EvidenceGuard = { role: null, hasEdited: false, checks: [], edits: [], before: null }
 
 // A super-agents worker's task names its role file: …/roles/coder.md, or a repo's own (…/roles/web/web-coder.md).
 export function workerRole(prompt: string): 'coder' | null {
@@ -33,23 +37,54 @@ const ORCA_CHECK = /^\S*\s+plugin\s+(test|validate)\b/i
 // file (not `2>&1`, `/dev/null`, `$null`, `nul`, nor the `=>` / `->` of code in a quoted argument).
 const WRITE_COMMAND =
   /^(sed\s+(-\w*i|--in-place)|perl\s+-\w*i|tee\b|(Set|Add)-Content\b|Out-File\b|New-Item\b|Copy-Item\b|Move-Item\b|Remove-Item\b|cp\b|mv\b|rm\b)/i
-const WRITE_REDIRECT = /(^|[^\d&>=-])>>?\s*(?!&|\/dev\/null\b|\$null\b|nul\b)[^\s&|;]/i
+const WRITE_REDIRECT = /(^|[^\d&>=-])>>?\s*(?!&|\/dev\/null\b|\$null\b|nul\b)("[^"]+"|'[^']+'|[^\s&|;]+)/i
+// .NET's file writes (PowerShell 5.1 writes UTF-8 without BOM this way), formatters and linters that fix files, and git
+// putting files back (`git restore --staged` only touches the index).
+const DOTNET_WRITE = /\[(?:System\.)?IO\.File\]::(?:Write|Append)\w*\(\s*(?:"([^"]+)"|'([^']+)')?/i
+const FORMAT_WRITE = /\b(?:prettier|eslint|biome|lint)\b[^|;&]*\s--(?:write|fix|apply)\b/i
+const GIT_WRITE = /^git\s+(?:checkout\b.*\s--(?:\s|$)|restore\b(?![^;&|]*\s(?:--staged|-S)\b))/i
+const FILE_ARGUMENT =
+  /^(?:tee(?:\s+-a)?|(?:Set|Add)-Content|Out-File)(?:\s+-(?:Path|FilePath|LiteralPath))?\s+(?:"([^"]+)"|'([^']+)'|([^\s;|&]+))/i
+// Where a check may send its output without editing the code.
+const LOG_FILE = /\.(?:log|txt)$/i
 
-type Segment = { text: string; isCheck: boolean; isWrite: boolean }
+// `writes`: the file a part writes ('' when not known), or null when it writes none.
+type Segment = { text: string; isCheck: boolean; writes: string | null }
 
-// A heredoc's lines are data, not commands: `cat > a.md <<'EOF'` keeps its first line, the body goes.
+// A heredoc's lines are data, not commands: `cat > a.md <<'EOF'` keeps its first line, the body goes. Fed to a shell
+// (`bash <<'EOF'`, `pwsh -NoProfile <<EOF`) they are commands. PowerShell's here-strings (`@' … '@`) are data too.
+const SHELL_FED = /(?:^|[;&|(]\s*)(?:bash|sh|zsh|dash|pwsh|powershell)(?:\.exe)?(?:\s+-\S+)*\s*$/i
 function withoutHeredocs(command: string): string {
-  return command.replace(/<<-?\s*(["']?)(\w+)\1([^\n]*)\n[\s\S]*?\n\s*\2(?=\s|$)/g, '<<$3')
+  return command
+    .replace(/@(['"])\r?\n[\s\S]*?\r?\n\1@/g, "''")
+    .replace(/<<-?\s*(["']?)(\w+)\1([^\n]*)\n([\s\S]*?)\n\s*\2(?=\s|$)/g, (_, _quote, _tag, rest: string, body: string, at: number, all: string) =>
+      SHELL_FED.test(all.slice(all.lastIndexOf('\n', at - 1) + 1, at)) ? `${rest}\n${body}` : `<<${rest}`,
+    )
+}
+
+const unquoted = (path: string) => path.replace(/^(["'])(.*)\1$/, '$2')
+function targetOf(raw: string): string {
+  const redirect = WRITE_REDIRECT.exec(raw)
+  if (redirect) return unquoted(redirect[2])
+  const found = DOTNET_WRITE.exec(raw) ?? FILE_ARGUMENT.exec(raw)
+  return found ? (found[1] ?? found[2] ?? found[3] ?? '') : ''
 }
 
 // One part of a command line, with redirects dropped and spaces collapsed. A command that writes a file is a write even
-// with a check word in it (`rm -rf build`, `cp a tests/a.test.ts`); a check whose output goes to a file stays a check.
+// with a check word in it (`rm -rf build`, `cp a tests/a.test.ts`, `eslint --fix`); a check whose output goes to a file
+// is a check that writes that file (`afterCommand` lets a log through).
 function segmentOf(raw: string): Segment {
   const text = raw.replace(/\s*\d*>>?\s*(&\d|\S+)/g, '').replace(/\s+/g, ' ').trim()
-  const isOrcaOrGit = ORCA_COMMAND.test(raw) || /^git\b/.test(raw)
-  const writesFile = !isOrcaOrGit && WRITE_COMMAND.test(raw)
+  const isOrca = ORCA_COMMAND.test(raw)
+  const isGit = /^git\b/.test(raw)
+  const writesFile =
+    !isOrca &&
+    (isGit
+      ? GIT_WRITE.test(raw)
+      : WRITE_COMMAND.test(raw) || DOTNET_WRITE.test(raw) || (FORMAT_WRITE.test(raw) && !READ_COMMAND.test(raw)))
   const isCheck = !writesFile && isCheckSegment(text)
-  return { text, isCheck, isWrite: writesFile || (!isOrcaOrGit && !isCheck && WRITE_REDIRECT.test(raw)) }
+  const writes = writesFile || (!isOrca && !isGit && WRITE_REDIRECT.test(raw)) ? targetOf(raw) : null
+  return { text, isCheck, writes }
 }
 
 // The pipelines of a command line, in order (split at `&&`, `||`, `;`, new lines), each split at `|` into its parts.
@@ -135,17 +170,54 @@ export function unreadableReportReason(path: string): string {
   )
 }
 
+// A report the hook cannot read: piped on stdin (`cat r.md | orca … --body-file -`) or `$(cat < r.md)`.
+const STDIN_REPORT = /--body-file(?:\s+|=)-(?=\s|$)|\$\(\s*(?:cat|Get-Content|gc|type)\s+</i
+export const STDIN_HINT =
+  ' The hook cannot read a report piped on stdin: write it to a file and send it with --body-file <path>.'
+
+// Paths compared as the same file: forward slashes, Git Bash's /c/ as C:, no case (Windows), relative to the worktree.
+const normal = (path: string) => fromGitBash(path.replace(/\\/g, '/')).replace(/\/+$/, '').toLowerCase()
+const inWorktree = (path: string, root: string | null) => {
+  const file = normal(path).replace(/^\.\//, '')
+  return ABSOLUTE.test(file) || root === null ? file : `${root}/${file}`
+}
+
+// The state as it was before the edits since the last check, when each of them wrote the report file itself or a file
+// outside the worktree (`root`): writing the report after the checks is no code edit.
+// shortcut: a relative path is taken from the worktree root, not the shell's cd; `..` is not resolved.
+export function withoutReportEdits(state: EvidenceGuard, reportPath: string | null, root?: string): EvidenceGuard {
+  const edits = state.edits ?? []
+  if (edits.length === 0 || !state.before) return state
+  const top = root ? normal(root) : null
+  const report = reportPath ? inWorktree(reportPath, top) : null
+  const isNoCodeEdit = (path: string) => {
+    if (!path) return false
+    const file = inWorktree(path, top)
+    return file === report || (top !== null && ABSOLUTE.test(file) && !file.startsWith(`${top}/`))
+  }
+  if (!edits.every(isNoCodeEdit)) return state
+  return { ...state, hasEdited: state.before.hasEdited, checks: [...state.before.checks, ...(state.checks ?? [])], edits: [], before: null }
+}
+
 // `refusal` for a command whose report may be in a file: that file is read (with `readFile`, the hook's `$.fs.read`)
-// and held to the same rules; a file that cannot be read refuses the report.
+// and held to the same rules; a file that cannot be read refuses the report. `root` is the worktree.
 export async function refusalReading(
   state: EvidenceGuard,
   command: string,
   readFile: (path: string) => Promise<string>,
+  root?: string,
 ): Promise<string | null> {
-  const path = state.role === 'coder' && isSuccessReport(command) ? reportFileOf(command) : null
-  if (!path) return refusal(state, command)
+  if (state.role !== 'coder' || !isSuccessReport(command)) return null
+  const path = reportFileOf(command)
+  const guard = withoutReportEdits(state, path, root)
+  if (!path) {
+    const reason = refusal(guard, command)
+    return reason === REPORT_DENY_REASON && STDIN_REPORT.test(command) && !/<<-?\s*["']?\w/.test(command)
+      ? reason + STDIN_HINT
+      : reason
+  }
   const text = await readFile(path).catch(() => null)
-  return text === null ? unreadableReportReason(path) : refusal(state, command, text)
+  return text === null ? unreadableReportReason(path) : refusal(guard, command, text)
 }
 
 // Why the command is refused, or null when it may run. `reportText` is the content of the file the report is sent
@@ -168,20 +240,34 @@ export function afterPrompt(state: EvidenceGuard, prompt: string): EvidenceGuard
   return role ? { ...state, role } : state
 }
 
-export function afterEdit(state: EvidenceGuard): EvidenceGuard {
-  return state.role ? { ...state, hasEdited: true, checks: [] } : state
+// An edit of `path` ('' when not known). A state of an older version may lack `checks`, `edits` and `before`.
+export function afterEdit(state: EvidenceGuard, path = ''): EvidenceGuard {
+  if (!state.role) return state
+  const edits = state.edits ?? []
+  const before = edits.length > 0 && state.before ? state.before : { hasEdited: state.hasEdited, checks: state.checks ?? [] }
+  return { ...state, hasEdited: true, checks: [], edits: edits.includes(path) ? edits : [...edits, path], before }
 }
 
+const afterCheck = (state: EvidenceGuard, check: string): EvidenceGuard => ({
+  ...state,
+  checks: [...(state.checks ?? []), check],
+  edits: [],
+  before: null,
+})
+
 // A shell command that ran (not refused): a part that writes a file is an edit, a check part counts as evidence (a
-// failing check too, its result goes in the report), in the order they come. A pipeline led by a check only logs its
-// output (`pnpm test | tee run.log`, `| Out-File r.txt`): no edit. A state of an older version may lack `checks`.
+// failing check too, its result goes in the report), in the order they come. A check may log its output to a *.log /
+// *.txt file (`pnpm test > out.log`, `| tee run.log`, `| Out-File r.txt`); written anywhere else, the output is an edit
+// after the check (`node build.js > src/gen.ts`, `pnpm build | Set-Content src/a.ts`).
 export function afterCommand(state: EvidenceGuard, command: string): EvidenceGuard {
   if (!state.role) return state
   return pipelinesOf(command).reduce<EvidenceGuard>((guard, pipeline) => {
-    if (pipeline[0].isCheck) return { ...guard, checks: [...(guard.checks ?? []), pipeline[0].text] }
+    const isLedByCheck = pipeline[0].isCheck
     return pipeline.reduce<EvidenceGuard>((inner, segment) => {
-      if (segment.isWrite) return afterEdit(inner)
-      return segment.isCheck ? { ...inner, checks: [...(inner.checks ?? []), segment.text] } : inner
+      const checked = segment.isCheck ? afterCheck(inner, segment.text) : inner
+      if (segment.writes === null) return checked
+      const isLog = (segment.isCheck || isLedByCheck) && LOG_FILE.test(segment.writes)
+      return isLog ? checked : afterEdit(checked, segment.writes)
     }, guard)
   }, state)
 }

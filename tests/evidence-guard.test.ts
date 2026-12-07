@@ -147,7 +147,7 @@ test('a report written in the command by a heredoc or on stdin is read from the 
   expect(reportFileOf(stdin)).toBeNull()
   expect(await refusalReading(checked, stdin, noFile)).toBeNull()
   // Piped from a file the hook does not open: only the command's own text counts.
-  expect(await refusalReading(checked, `cat r.md | ${SEND} --body-file -`, noFile)).toBe(REPORT_DENY_REASON)
+  expect(await refusalReading(checked, `cat r.md | ${SEND} --body-file -`, noFile)).toContain(REPORT_DENY_REASON)
 })
 
 test('a shell write counts before a check word in it, and reading is not a check', async () => {
@@ -182,4 +182,96 @@ test('a guard state from an older version (no checks) does not throw', async () 
   const legacy = { role: 'coder', hasEdited: true, isCheckedSinceEdit: true } as never
   expect(refusal(legacy, DONE)).toBe(EVIDENCE_DENY_REASON)
   expect(refusal(afterCommand(legacy, 'pnpm test'), DONE)).toBeNull()
+})
+
+// Round 2 of the branch review.
+const GOOD_REPORT = `Changed a.ts.\npnpm test: 12 pass, 0 fail.\n${DIFF_STAT}\n`
+const reads = (path: string) => async (asked: string) => {
+  if (asked !== path) throw new Error('ENOENT')
+  return GOOD_REPORT
+}
+
+test('writing the report file itself, or a file outside the worktree, is no code edit', async () => {
+  const checked = afterCommand(afterEdit(afterPrompt(NO_WORKER, TASK), 'E:/w/src/a.ts'), 'pnpm test')
+  // Written by the Write tool, then sent by --body-file (relative to the worktree, or absolute).
+  const written = afterEdit(checked, 'E:/w/report.md')
+  expect(await refusalReading(written, `${SEND} --body-file report.md`, reads('report.md'), 'E:/w')).toBeNull()
+  const windows = String.raw`E:\w\report.md`
+  expect(await refusalReading(written, `${SEND} --body-file ${windows}`, reads(windows), String.raw`E:\w`)).toBeNull()
+  // Written by cat > file <<EOF, outside the worktree.
+  const catted = afterCommand(checked, `cat > C:/tmp/report.md <<'EOF'\n${GOOD_REPORT}EOF`)
+  expect(await refusalReading(catted, `${SEND} --body-file C:/tmp/report.md`, reads('C:/tmp/report.md'), 'E:/w')).toBeNull()
+  // A note outside the worktree, with the report in the command.
+  expect(await refusalReading(afterEdit(checked, 'C:/notes/n.md'), DONE, noFile, 'E:/w')).toBeNull()
+  // A code edit before the report is still an edit with no check since.
+  const codeThenReport = afterEdit(afterEdit(checked, 'E:/w/src/a.ts'), 'E:/w/report.md')
+  expect(await refusalReading(codeThenReport, `${SEND} --body-file report.md`, reads('report.md'), 'E:/w')).toBe(EVIDENCE_DENY_REASON)
+  // Another file of the worktree is an edit.
+  expect(await refusalReading(afterEdit(checked, 'E:/w/other.md'), `${SEND} --body-file report.md`, reads('report.md'), 'E:/w')).toBe(EVIDENCE_DENY_REASON)
+})
+
+test('the mod keeps guarding when the worktree cannot be known', async ($, on) => {
+  // Under the test kit nothing implements $.session.root (as for $.fs.read): an edit anywhere is then an edit, and the
+  // failure lets no report through.
+  on('prompt.submit', async ($, e) => e as never)
+  on('tool.call', async () => ({ result: 'ok' }) as never)
+  const bash = (command: string) => $.tool.call({ tool: 'Bash', command } as never) as Promise<{ deny?: string }>
+  await $.prompt.submit({ text: TASK } as never)
+  await $.tool.call({ tool: 'Edit', file_path: 'a.ts', old_string: 'a', new_string: 'b' } as never)
+  await bash('pnpm test')
+  expect((await bash(DONE)).deny).toBeUndefined()
+  await $.tool.call({ tool: 'Write', file_path: '//elsewhere/share/notes.md', content: 'x' } as never)
+  expect((await bash(DONE)).deny).toBe(EVIDENCE_DENY_REASON)
+})
+
+test('a PowerShell here-string is data, not commands', async () => {
+  const edited = afterEdit(afterPrompt(NO_WORKER, TASK))
+  expect(refusal(afterCommand(edited, `$b = @'\npnpm test: 12 passed\n'@`), DONE)).toBe(EVIDENCE_DENY_REASON)
+  expect(refusal(afterCommand(edited, `$b = @"\npnpm test: 12 passed\n"@; Write-Output $b`), DONE)).toBe(EVIDENCE_DENY_REASON)
+})
+
+test('a heredoc fed to a shell is run as commands', async () => {
+  const checked = afterCommand(afterEdit(afterPrompt(NO_WORKER, TASK)), 'pnpm test')
+  expect(refusal(afterCommand(checked, `bash <<'EOF'\nsed -i 's/a/b/' src/a.ts\nEOF`), DONE)).toBe(EVIDENCE_DENY_REASON)
+  expect(refusal(afterCommand(checked, `pwsh -NoProfile <<EOF\nSet-Content src/a.ts x\nEOF`), DONE)).toBe(EVIDENCE_DENY_REASON)
+  const edited = afterEdit(afterPrompt(NO_WORKER, TASK))
+  expect(refusal(afterCommand(edited, `sh <<'EOF'\npnpm test\nEOF`), DONE)).toBeNull()
+})
+
+test('a check writing its output into the code is an edit; to a log it is not', async () => {
+  const checked = afterCommand(afterEdit(afterPrompt(NO_WORKER, TASK)), 'pnpm test')
+  expect(refusal(afterCommand(checked, 'node build.js > src/gen.ts'), DONE)).toBe(EVIDENCE_DENY_REASON)
+  expect(refusal(afterCommand(checked, 'pnpm build | Set-Content src/a.ts'), DONE)).toBe(EVIDENCE_DENY_REASON)
+  expect(refusal(afterCommand(checked, 'pnpm build | tee src/a.ts'), DONE)).toBe(EVIDENCE_DENY_REASON)
+  expect(refusal(afterCommand(checked, 'pnpm test > out.txt'), DONE)).toBeNull()
+  expect(refusal(afterCommand(checked, 'pnpm test | Out-File -FilePath run.log'), DONE)).toBeNull()
+})
+
+test('more commands that write files', async () => {
+  const checked = afterCommand(afterEdit(afterPrompt(NO_WORKER, TASK)), 'pnpm test')
+  for (const write of [
+    "[IO.File]::WriteAllText('src/a.ts', $text)",
+    "[System.IO.File]::AppendAllText('src/a.ts', 'x')",
+    'git checkout -- src/a.ts',
+    'git restore src/a.ts',
+    'npx prettier --write src',
+    'pnpm eslint --fix src',
+    'pnpm lint --fix',
+  ]) {
+    expect(refusal(afterCommand(checked, write), DONE)).toBe(EVIDENCE_DENY_REASON)
+  }
+  // Reading git is still no write.
+  expect(refusal(afterCommand(checked, 'git diff --stat'), DONE)).toBeNull()
+  expect(refusal(afterCommand(checked, 'git restore --staged src/a.ts'), DONE)).toBeNull()
+})
+
+test('a report read from stdin that is refused says to send it by --body-file', async () => {
+  const checked = afterCommand(afterEdit(afterPrompt(NO_WORKER, TASK)), 'pnpm test')
+  for (const command of [`cat r.md | ${SEND} --body-file -`, `${SEND} --body "$(cat < r.md)"`]) {
+    const reason = await refusalReading(checked, command, noFile)
+    expect(reason).toContain(REPORT_DENY_REASON)
+    expect(reason).toContain('--body-file <path>')
+  }
+  // Written in the command: no hint.
+  expect(await refusalReading(checked, BARE, noFile)).toBe(REPORT_DENY_REASON)
 })
