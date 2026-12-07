@@ -68,8 +68,11 @@ code để xác nhận. Không có graphify thì mọi thứ vẫn chạy như c
 Reviewer và tester ghi "bài học" khi gặp một *loại* lỗi mà một dòng luật của repo có thể ngăn được (không phải sơ ý một
 lần). Lúc nghiệm thu, orchestrator gom lại, bỏ những bài đã có luật, tra `.agents/lessons.md` xem đã gặp mấy lần, rồi đề
 xuất **tối đa 2 dòng**, mỗi dòng ghi rõ câu luật và file nó thuộc về (AGENTS.md, `.claude/rules/…`, `.agents/skills/…`,
-`notes` trong team.json). **Chỉ ghi khi bạn đồng ý**, không tự commit. Mọi bài học đã đề xuất (thêm hay từ chối) được ghi
-vào `.agents/lessons.md`, nên bài bị từ chối mà lặp lại sẽ được nêu kèm số lần gặp.
+`notes` trong team.json). Lỗi đã gặp từ 2 lần thì không đề xuất thêm chữ nữa mà phải là thứ máy ép được (một test, luật
+lint, hook, luật trong script kiểm tra, hoặc case eval), nêu rõ file thêm / sửa; lỗi reviewer bỏ sót thì kèm một case eval
+tái hiện nó. **Chỉ ghi khi bạn đồng ý** (chế độ worker: một gate của Orca; `here`: câu hỏi thường), không tự commit. Mọi
+bài học đã đề xuất (thêm hay từ chối) được ghi vào `.agents/lessons.md`, nên bài bị từ chối mà lặp lại sẽ được nêu kèm số
+lần gặp.
 
 ## Đo hành vi các vai (eval)
 Bộ đo reviewer và skeptic (10 case review, 2 case skeptic, grader bắt lỗi / báo nhầm / có `file:dòng` + cách tái hiện / skeptic loại đúng) và số đo baseline: [evals/README.md](evals/README.md).

@@ -17,6 +17,11 @@ const RULES = [
   ['skills/dev/modes.md', /Three fixes|trying a fourth/i, false, 'the debug fix loop is bounded at 2 too'],
   ['skills/dev/modes.md', /At most 2 fix rounds/, true, 'the debug / review / here fix loops are bounded at 2'],
   ['skills/dev/roles/planner.md', /`Fix rounds`/, true, 'the planner keeps the fix-rounds table'],
+  // The learning loop (Lessons): a repeated mistake becomes a machine check, a reviewer miss an eval case, approval first.
+  ['skills/dev/SKILL.md', /Seen 2 times or more \(a repeat\):\*\* a rule in words already failed to stop it, so \*\*no line of words alone\*\*/, true, 'a repeated lesson must be a machine check'],
+  ['skills/dev/SKILL.md', /A bug the reviewer missed\*\*[\s\S]{0,80}also an \*\*eval case\*\*/, true, 'a reviewer miss comes with an eval case'],
+  ['skills/dev/SKILL.md', /gate-create --task\s+<its id>/, true, 'lesson approval is an Orca gate in worker mode'],
+  ['skills/dev/SKILL.md', /No file is written, no line\s+added, before that answer/, true, 'nothing is written before the approval'],
 ]
 
 const broken = RULES.filter(([file, pattern, isRequired]) => pattern.test(readFileSync(join(root, file), 'utf8')) !== isRequired)

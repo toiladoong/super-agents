@@ -69,8 +69,10 @@ graph is a lead, always confirmed by reading the code. Without graphify everythi
 Reviewers and testers note a "lesson" when they meet a *kind* of mistake that one line of repo rule would prevent (not a
 one-off slip). At acceptance the orchestrator gathers them, drops those a rule already covers, looks them up in
 `.agents/lessons.md` for how often they came up, and proposes **at most 2 lines**, each with the exact rule and the file
-it belongs in (AGENTS.md, `.claude/rules/…`, `.agents/skills/…`, `notes` in team.json). **Added only on your yes**,
-never committed by it. Every lesson offered (added or declined) is logged in `.agents/lessons.md`, so a declined one
+it belongs in (AGENTS.md, `.claude/rules/…`, `.agents/skills/…`, `notes` in team.json). A mistake seen 2 times or more
+gets no more words: the proposal is a machine check (a test, a lint rule, a hook, a rule in a check script, or an eval
+case) with the files it adds or changes; a bug the reviewer missed also gets an eval case that reproduces it. **Added
+only on your yes** (worker mode: an Orca gate; `here`: a plain question), never committed by it. Every lesson offered (added or declined) is logged in `.agents/lessons.md`, so a declined one
 that comes back is offered again with its count.
 
 ## Measuring the roles (eval)

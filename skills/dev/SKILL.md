@@ -250,11 +250,25 @@ run, an audit or a debug):
 2. Drop a lesson an existing rule already covers (grep its target file); the rule being missed is worth saying, not
    adding twice.
 3. Look it up in `.agents/lessons.md` (the repo's log of lessons offered): seen before → say how many times.
-4. Propose **at most 2**, each as the exact line and the file it goes in (AGENTS.md / CLAUDE.md, `.claude/rules/…`,
-   `.agents/skills/…`, `notes` in team.json), with the finding that shows it. Add a line **only on the user's yes**;
-   never commit it (the user does).
-5. Log every lesson offered in `.agents/lessons.md` — date, ticket, the line, added / declined — so a declined one
-   that comes back is offered again with its count, and an added one is not offered twice.
+4. Propose **at most 2**, each with the finding that shows it and the exact files it adds or changes. What a lesson
+   may be depends on its count in `.agents/lessons.md`:
+   - **First time:** 1–2 lines of rule, each with the file it goes in (AGENTS.md / CLAUDE.md, `.claude/rules/…`,
+     `.agents/skills/…`, `notes` in team.json, the review precedents file).
+   - **Seen 2 times or more (a repeat):** a rule in words already failed to stop it, so **no line of words alone**:
+     a machine check — a test that fails on the mistake, a lint rule, a hook, a rule in a check script (in
+     super-agents itself `scripts/check-skills.mjs`), or an eval case — named by the file it adds or changes, with
+     its content (the test / rule / case itself, not a description of it).
+   - **A bug the reviewer missed** (found later by the tester, the user or production): also an **eval case**
+     that reproduces the miss — the diff with the bug, the code after it, and a `finds-it` grader — in the repo's
+     eval folder, or in super-agents' `evals/` when the miss is the reviewer role's own, so the next change of the
+     role is measured on it.
+5. **Approval before writing anything:** with workers, a task `lessons · <name>` (no worker) and `gate-create --task
+   <its id> --question "<the proposals>" --options '["add all","pick","none"]'`, resolved only with the user's answer
+   ("Run, gates and dependencies"); in a `here` run, a plain question that ends the turn. No file is written, no line
+   added, before that answer; never commit it (the user does).
+6. After the answer, log every lesson offered in `.agents/lessons.md` — date, ticket, the proposal (rule line or the
+   files of the check), added / declined — so a declined one that comes back is offered again with its count, and an
+   added one is not offered twice.
 Nothing to propose → say nothing about lessons.
 
 ## Dependencies (step 1)
