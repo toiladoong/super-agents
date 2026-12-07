@@ -135,7 +135,7 @@ tiếng Anh đều được hiểu ("sửa 1, 3" / "fix 1, 3", "không sửa" / 
 | `/super-agents:audit [here] [thư mục …]` | Rà chất lượng cả repo (hoặc các thư mục): lỗi, bảo mật, chỗ hỏng khi tải lớn, code rủi ro thiếu test, chỗ chậm, code nên xoá / gộp / tách. Tối đa 3 reviewer chia phần (Claude có ponytail chạy `/ponytail:ponytail-audit` trước), skeptic phản biện lỗi chặn; báo cáo lưu `.agents/audits/<ngày>-<tên>.md`, hỏi sửa mục nào, không tự sửa. Lối tắt của `/super-agents:dev audit`; `here` chạy gọn trong tab, khoá sửa file như `review here` |
 | `/super-agents:design [here] system \| <ticket>` | Designer lo UI / UX. `system`: dựng design system từ code đang có (token, danh mục component, chỗ lệch nhau) vào `.agents/design/system.md` + `tokens.json`. Ticket: thiết kế mọi màn và trạng thái (loading, rỗng, lỗi, chữ dài), luồng, đường Back, focus / D-pad, chỉ dùng token / component của design system; lên Figma khi có `design.figma`, không thì `<plan>.design.html` cạnh file plan. Dừng cho bạn duyệt, không code. Lối tắt của `/super-agents:dev design`. Trong `/dev`, ticket giao diện chưa có thiết kế thì designer tự làm bước này, thêm mục UI / UX vào plan và soát ảnh tester chụp sau test; `no-design` để bỏ |
 | `/super-agents:ops setup | deploy <env> | check [env]` | Devops lo môi trường: dựng hạ tầng khi chưa có (Dockerfile, compose, Caddy với HTTPS miễn phí, `deploy.sh` / `rollback.sh`, cảnh báo Telegram; trên VPS: Docker, firewall, SSH chỉ bằng key), deploy client side (rsync, đổi symlink) hoặc server side (image qua `docker save | zstd | ssh`, blue-green không gián đoạn), rollback, kiểm health / bảo mật / cảnh báo. **Hook chặn** mọi lệnh deploy, rollback và lệnh sửa server tới khi chính bạn gõ "deploy <env>" / "rollback <env>" / "setup <env>" trong tab đó, chỉ cho lượt đó. Lối tắt của `/super-agents:dev ops` |
-| `/super-agents:debug [here] <lỗi / ticket>` | Sửa lỗi có phương pháp: tái hiện + thu log → tối đa 3 giả thuyết, mỗi researcher kiểm một → báo nguyên nhân gốc (`file:line`, bằng chứng) → **bạn duyệt** → coder viết test đỏ trước rồi sửa → review, test. Sửa 3 lần không được thì dừng hỏi. `here` khoá sửa file tới khi bạn trả lời "sửa …" |
+| `/super-agents:debug [here] <lỗi / ticket>` | Sửa lỗi có phương pháp: tái hiện + thu log → tối đa 3 giả thuyết, mỗi researcher kiểm một → báo nguyên nhân gốc (`file:line`, bằng chứng) → **bạn duyệt** → coder viết test đỏ trước rồi sửa → review, test. Sửa tối đa 2 vòng, quá thì dừng hỏi. `here` khoá sửa file tới khi bạn trả lời "sửa …" |
 | `/super-agents:dev status` | Bảng worker đang làm / rảnh / chờ |
 | `/super-agents:setup` | Cài nốt phần máy này còn thiếu (panel Agent Office trong Orca, skill orchestration, bản cho Codex; tuỳ chọn graphify, giọng đọc VieNeu-TTS), hỏi trước từng bước |
 
@@ -231,7 +231,7 @@ Agent Office trong Orca. Nút **Hướng dẫn** dưới văn phòng mở phần
 pane `/office` lẫn panel trong Orca).
 
 Mã ở `hooks/` (`register.tsx`, `agents.ts`, `office-svg.ts`), kiểu ở `types/`, test ở `tests/`:
-`claude plugin validate .` và `claude plugin test .`.
+`claude plugin validate .` và `claude plugin test .`. Luật harness trong skill (vòng sửa tối đa 2, gate và deps của Orca): `node scripts/check-skills.mjs`, `release.mjs` chạy nó trước khi phát hành.
 
 Thêm / đổi lệnh thì sửa cả hai bản hướng dẫn, mỗi bản đủ vi + en: `hooks/help.ts` (pane `/office`) và
 `office/shared/i18n.js` (panel Orca), cùng bảng lệnh trong `README.md` / `README.en.md`.

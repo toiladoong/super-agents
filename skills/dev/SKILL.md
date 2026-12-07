@@ -133,19 +133,21 @@ The ticket argument is a key (e.g. `SG-30200`), a link (Jira, Figma…) or a tex
      plan's "UI / UX" section and its `(UX)` acceptance criteria, per "UX" in `roles/designer.md`.
    - The orchestrator **checks the plan** against the ticket: every requirement covered, the files exist, parts touching
      the same files are not parallel, each acceptance criterion testable. Gaps → back to the planner (`send`, at most 2
-     rounds; it edits the file in place). Small fixes and rulings go in **after** the planner's last round, so a rewrite
+     rounds, like the fix rounds; it edits the file in place; still gaps after 2 → put them to the user at approval). Small fixes and rulings go in **after** the planner's last round, so a rewrite
      cannot drop them.
    - **Ask the user to approve** before moving to step 2 (this also approves the local commits in step 2 if the plan has
      sequential parts, and the step 0.5 design: its link / design file goes with the plan); then set the status to
      `đã duyệt` / `approved`. A change to the design sends the plan back to the planner for the parts it touches.
+     With workers the approval is an Orca gate that holds every coder task ("Run, gates and dependencies").
 2. **Code**: per the run plan. One `coder` worker per part, one worktree each:
    `--worktree new-child --name <ticket>-<part> --base-branch <base>` (see "Base branch"). The coder's
    spec names the base; a coder who finds its worktree on another branch (the ticket's folders missing) stops and says
    so before editing.
    - A dependent part starts only when the part it needs has **passed review and test (PASS)** — "coder reports done"
-     is not enough. Then the orchestrator **commits locally** on that part's branch (no push, no merge; the user
-     approved this with the run plan in step 1), then creates the dependent part's worktree from that branch
-     (`--base-branch <branch>`).
+     is not enough. Orca holds this: the dependent part's task depends on the needed part's `pass` task ("Run, gates
+     and dependencies"). At PASS the orchestrator **commits locally** on that part's branch (no push, no merge; the user
+     approved this with the run plan in step 1), completes the `pass` task, then starts the dependent part's task with
+     its worktree from that branch (`--base-branch <branch>`).
    - The coder runs build / lint / unit tests itself; it does not use resources reserved for the tester (dev server,
      devices).
 3. **Review**: a `reviewer` worker on **the coder's worktree**. If the reviewer is Claude with the ponytail plugin → the
@@ -284,8 +286,37 @@ with the reason for each sequential point.
   the old bug and passes after the fix.
 - Re-review only **checks whether the issues are closed** (closed / not_closed / reopened) and the just-fixed part,
   it does not hunt for new issues.
-- Stop the fix rounds when **there is no more progress**: issues do not narrow, only get renamed, agents get swapped,
-  unrelated green tests get added → stop, tell the user with evidence. No fixed number of rounds.
+- **At most 2 fix rounds per part.** A round is: the `CONFIRMED` issues sent to the coder, its fix, the re-review.
+  The count lives in the plan file, not in your memory: before each send, read the plan's `Vòng sửa` / `Fix rounds`
+  table (`part · round · issues sent · result`) and add the new row; a run with no plan file (`/dev review`, debug)
+  creates `.agents/plans/<name>.md` holding only that table. The part already has 2 rows → **no third send**: stop and
+  escalate to the user with the issues still open and their evidence (with workers an Orca gate, see "Run, gates and
+  dependencies"; in a `here` run a plain question that ends the turn). A round the user grants gets its row too.
+- Stop earlier when **there is no more progress**: issues do not narrow, only get renamed, agents get swapped,
+  unrelated green tests get added → stop, tell the user with evidence.
+- The same limit holds for every fix loop: the design check's findings (step 4), `/dev review`, the `here` runs and
+  the fix after `/dev debug`.
+
+## Run, gates and dependencies (worker mode)
+The stop points and the order of the parts are held by Orca, not by the orchestrator's memory (`orca orchestration
+<command> --help` gives the flags):
+- **Run:** before the first worker, `orca orchestration run-create --objective "<name>"`.
+- **Tasks:** once the plan is checked, one task per work part, `task-create --task-title "coder · <name> <part>"
+  --spec-file <the coder's spec> --deps '<ids>'`, and per part one `pass · <name> <part>` task with no worker. Each
+  coder task depends on the approval task; a dependent part's also on the `pass` task of every part it needs (the run
+  plan's sequential points).
+- **Plan approval:** `task-create --task-title "approval · <name>" --spec "plan approval, no worker"`, then
+  `gate-create --task <approval id> --question "Duyệt kế hoạch <plan file>?" --options '["approve","change"]'` and
+  ask the user. Only on the user's approval: `gate-resolve --id <gate id> --resolution approve` and `task-update --id
+  <approval id> --status completed`. A change → back to the planner, the gate stays.
+- **Starting parts:** only the tasks `task-list --ready` shows, with `worker-start --task <id> …` (never `--spec` for a
+  part: it would make a task outside the graph). A part reaches PASS → `task-update --id <its pass task> --status
+  completed` after the local commit of step 2; its dependents become ready.
+- **Escalation after 2 fix rounds:** `gate-create --task <the part's pass task> --question "<issues still open after
+  2 rounds, with evidence>" --options '["stop","one more round","re-plan"]'`, tell the user, and send nothing more to
+  that coder until the gate is resolved with the user's answer.
+- **`here` runs** have no Orca tasks: the same limits through the plan file, approval and escalation asked as a plain
+  question that ends the turn.
 
 ## The spec sent to a worker must have
 - Read its role file (absolute path) and the relevant `notes` part.
