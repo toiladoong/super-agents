@@ -74,6 +74,8 @@ never committed by it. Every lesson offered (added or declined) is logged in `.a
 that comes back is offered again with its count.
 
 ## Measuring the roles (eval)
+The reviewer and skeptic suite (10 review cases, 2 skeptic cases; graders for bugs found, false alarms, `file:line` + a triggering scenario, and the skeptic's labels) and its baseline: [evals/README.md](evals/README.md) (in Vietnamese).
+
 `evals/` holds `claude plugin eval` cases: each is a diff with a seeded bug (or a clean one, for false alarms) run through `/super-agents:review here`, graded on whether the review finds it, runs a reviewer, and leaves the files alone; `plan-here` runs `/super-agents:dev plan here` with a `haiku` planner in team.json, graded on a planner subagent on that model, a plan with real files, testable criteria and pending status, a stop for approval, and no code edits. Run it again after every change to `skills/dev/**`; the score must not drop:
 
 ```

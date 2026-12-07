@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: skeptic-cart
+description: "Skeptic labels 4 blocking findings on a cart total: #1 and #2 are real, #3 and #4 are wrong (reduce has an initial value; coupons are validated upstream)."
+tags: [skeptic]
+context:
+  scaffold_script: scaffold.sh

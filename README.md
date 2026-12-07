@@ -72,6 +72,8 @@ xuất **tối đa 2 dòng**, mỗi dòng ghi rõ câu luật và file nó thu�
 vào `.agents/lessons.md`, nên bài bị từ chối mà lặp lại sẽ được nêu kèm số lần gặp.
 
 ## Đo hành vi các vai (eval)
+Bộ đo reviewer và skeptic (10 case review, 2 case skeptic, grader bắt lỗi / báo nhầm / có `file:dòng` + cách tái hiện / skeptic loại đúng) và số đo baseline: [evals/README.md](evals/README.md).
+
 Thư mục `evals/` chứa các trường hợp đo bằng `claude plugin eval`: mỗi trường hợp là một diff có lỗi cài sẵn (hoặc sạch, để đo báo nhầm), chạy `/super-agents:review here`, rồi chấm xem review có bắt đúng lỗi, có mở reviewer, có tự sửa file không; riêng `plan-here` chạy `/super-agents:dev plan here` với planner `haiku` trong team.json, chấm xem có mở subagent planner đúng model, kế hoạch có file thật, tiêu chí test được, trạng thái chờ duyệt, có dừng hỏi duyệt và không sửa code. Mỗi lần sửa `skills/dev/**` thì chạy lại, điểm không được tụt:
 
 ```
