@@ -1,6 +1,6 @@
 {
   "name": "super-agents",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "description": "Nhóm agent trong Orca: orchestrator điều phối researcher, designer, planner, coder, reviewer, tester cho một ticket.",
   "author": {
     "name": "Doong"
