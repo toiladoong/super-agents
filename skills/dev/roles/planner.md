@@ -17,7 +17,10 @@ You write the plan for one ticket, for the orchestrator to check and the user to
 Header: ticket, date, branch / commit at planning time, status `chờ duyệt` / `pending`. Then:
 1. **Goal:** what the ticket asks, in 2–4 sentences, and what is out of scope.
 2. **Work parts:** each with what changes and the **files expected to change** (paths that exist, `new` for new
-   files). Reuse what the repo already has; name the helper / component you mean.
+   files). Reuse what the repo already has; name the helper / component you mean. A part ported from another platform
+   (the ticket or `notes` say which one is the standard) also lists its **source files**: that platform's code for the
+   same flow, found in the repo, which the coder follows and the reviewer compares against: at most 3, the closest
+   match first.
 3. **Acceptance criteria:** each one checkable by the tester (states, platforms, screen sizes, edge cases), not "works
    well".
 4. **Run plan:** `Parallel 1: [A, B] → after A: [C]`, with the merge-conflict risks (parts touching the same files never

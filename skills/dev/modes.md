@@ -62,12 +62,19 @@ Skip the Code step, start from Review on the written code.
 - **Where it runs:** no `branch` → the uncommitted changes in the current checkout, every worker uses
   `--worktree current` (a new worktree would not have the uncommitted changes). With `branch` → the worktree that has
   that branch open (`orca worktree list`), if none, create it with `--worktree new-child --base-branch <branch>`.
-- **Spec:** rewrite it from `git diff` (+ ticket if any): what changed, which parts, acceptance criteria. **Ask the user
-  to approve.**
+- **Spec:** rewrite it from the diff (+ ticket if any): what changed, which parts, acceptance criteria. With `branch`,
+  the diff is `git diff <base>...<branch>`: base is the MR's target branch (`glab mr view <branch>` if it works), else the
+  run's base (when that is the branch under review itself → ask the user for the target branch); the spec names that range. A part ported from another platform (the ticket or `notes` say which is the
+  standard) → find its source files there (grep by screen / function name, at most 3, closest first) and list them in
+  the reviewer's spec. **Ask the user to approve.**
 - **Review → fix:** reviewer as in step 3. Blocking issues → one `coder` worker fixes on **that worktree**; if it is
   `current`, tell the user not to edit by hand at the same time. After the fix, review again.
 - **Test, acceptance:** as in steps 4, 5. For code in `current`, a dev server already running from this checkout can be
   used as is.
+- **Post to the MR** (also in one tab): only when the user asks (e.g. "đăng lên MR" / "post to the MR"), after the
+  review. One summary note with the findings table (and Coverage) on the branch's MR: `glab mr note <MR id or branch>
+  --message "<note>"`. No `glab` or not logged in → give the note text to paste. Never post on your own: a note is
+  public to the team.
 
 ## Debug a bug: `/dev debug [here] <bug, ticket or error>`
 Find the root cause before any fix; a fix without a known cause is a guess.
@@ -142,13 +149,17 @@ Do not open an orchestrator tab, create no Orca workers: **the running tab is th
 `agent` / `model` in `team.json`; its `language` still applies; pass a Claude model via the Agent tool's `model`
 parameter if any, and the level from the "Effort" section via its `effort` parameter). Each subagent's `description` starts with its role, as the `/office` pane reads it:
 `planner · <name>`, `reviewer · <part>`, `skeptic · <name>`, `coder · <fix>`, `tester · <name>`.
-- **Spec:** as usual (from `git diff` / ticket), but **do not stop for approval**: the review only reads, and the gate
-  that matters is "Confirm before fixing" below; put the scope and the acceptance criteria at the top of the report.
+- **Spec:** as in "Code already written" (the range, the source files), but **do not stop for approval**: the review only reads, and the gate
+  that matters is "Confirm before fixing" below; put the scope, the acceptance criteria and the review depth ("Review depth" in `SKILL.md`) at the top of the
+  report, so the user can ask for `deep` again.
   Stop and ask first only when the scope is unclear (no change found, an ambiguous branch, a ticket that cannot be read).
 - **Review:** one reviewer subagent (`subagent_type` is the repo's reviewer agent if `notes` points to one, e.g.
   `web-reviewer`; otherwise `general-purpose`), prompt: "read `<SKILL_DIR>/roles/reviewer.md` and follow it", with the
-  diff / scope and the relevant `notes` part — not the bugs you suspect or inputs to try (see "Adversarial review" in
-  `SKILL.md`). Large diff → split by module, several subagents in parallel (at most 3).
+  diff / scope, the relevant `notes` part and the matching `reviewRules` files — not the bugs you suspect or inputs to try (see "Adversarial review" in
+  `SKILL.md`). Large diff (about 50+ files or 2,000 changed lines) → split by module, several subagents in parallel (at most 3), each with its file list;
+  add up their coverage in the report. At depth `deep`, plus
+  one diff-only reviewer subagent in parallel (prompt: "act as diff-only per `roles/reviewer.md`" with the range); its
+  findings join the others'.
 - **Skeptic:** blocking issues exist → another subagent, prompt "act as skeptic per `roles/reviewer.md`" with the list
   of blocking issues.
 - **Confirm before fixing (mandatory):** after the review **end the turn**, report a numbered issue table (`CONFIRMED`
@@ -163,7 +174,7 @@ parameter if any, and the level from the "Effort" section via its `effort` param
   reproducing test); then one subagent re-reviews, only checking whether the issues are closed. Stop when there is no
   more progress.
 - **Test:** a tester subagent (the repo's tester agent if any, e.g. `web-tester`) or the tab tests itself per
-  `roles/tester.md`.
+  `roles/tester.md`, the reviewer's "needs a human check" criteria included.
 - **Acceptance:** summarize as in step 5, lessons included (the "Lessons" section). Do not commit until the user says
   so. The acceptance reply (review finished:
   no remaining issues the user chose to fix, or the user chose not to fix) **ends with exactly one line**:

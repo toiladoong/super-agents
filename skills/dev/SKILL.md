@@ -48,6 +48,11 @@ Read `.agents/team.json` at the repo root; if missing, use `SKILL_DIR/team.defau
   Role missing from the file → `agent: claude`, no `--model`. Role missing `role` → `SKILL_DIR/roles/<role>.md`.
 - `notes`: the repo's own rules (shared folders, resources only the tester uses, skills to read...). The orchestrator
   reads and applies them when splitting work, copying the relevant part into each worker's spec.
+- `reviewRules` (optional): review rules per path, glob → rule files (paths from the repo root), e.g.
+  `{ "webApp/**": [".agents/skills/web/SKILL.md"], "shared/**/core2/**": [".claude/rules/core2-data-layer.md"] }`. Each
+  reviewer's spec lists the rule files whose globs match its changed files, to read before reviewing. `"**"` →
+  the repo's **review precedents** file (e.g. `.agents/review-precedents.md`): past bugs that read as fine at first,
+  one line each as the case to check; read in every review, fed by the reviewer's lessons.
 - `environments` (optional): real environments the tester may test on, name → URL, e.g.
   `{ "develop": "https://develop.example.com", "staging": "https://staging.example.com", "production": "https://example.com" }`. `env <name>` picks one, `env <url>`
   gives a URL directly; a name with an empty URL is not set up yet → ask the user for it (`env` counts only when followed by such a name or an `http(s)://` URL, else it is part of the
@@ -64,6 +69,14 @@ exactly this form, so the Agent Office panel and `/dev status` recognize it (Orc
 ```
 orca orchestration worker-start --agent <agent> [--model <model>] [--effort <level>] --worktree <...>   --task-title "<role> · <work part>" --spec "<spec>"
 ```
+
+**Base branch (every mode).** Before the first worker, note the run's **base**: the branch checked out where the run
+starts (`git branch --show-current`; detached → `git rev-parse HEAD`). `--worktree new-child` always comes with
+`--base-branch <base>` (or the branch a part depends on): without it Orca branches from the repo's default branch (e.g.
+`master`), which may not even have the app (`webApp/` lives on `web/develop`). Before creating, `orca worktree list`: a
+worktree with the same name already exists → ask the user to remove it (`orca worktree rm`) or pick another name; never
+reuse it. Uncommitted changes are not in a new worktree: related ones → tell the user to commit first, or use
+`/dev review`.
 
 e.g. `--task-title "reviewer · SG-30189 UI"`, `"skeptic · SG-30189"`, `"coder · SG-30189 api"` — every task, also the next
 round given to a reused worker (`worker-start --terminal …`): `"tester · SG-30192 round 13"`, not `"Round 13: …"`. The orchestrator names
@@ -89,12 +102,12 @@ The ticket argument is a key (e.g. `SG-30200`), a link (Jira, Figma…) or a tex
    into the spec; present "Options" for the user to choose if any.
 1. **Spec** (the plan file is `.agents/plans/<name>.md`, or where the repo's `notes` put plans; when it already exists,
    use it, see the "Plan only" section in `modes.md`):
-   - The orchestrator reads the ticket itself (the "Ticket" section: cannot be read → stop) and checks the checkout: new
-     worktrees are created from HEAD, so related uncommitted changes → tell the user to commit first, or use `/dev review`.
+   - The orchestrator reads the ticket itself (the "Ticket" section: cannot be read → stop) and notes the run's base
+     (the "Base branch" paragraph above).
    - **One `planner` worker writes the plan** (`roles/planner.md`, `--worktree current`, task title
      `planner · <name>`) into the plan file, status `chờ duyệt` / `pending`. Its spec gives the ticket's content (the text, not only the
      key), the research answers, the relevant `notes`, the code-graph path and the plan file's path. The plan: work
-     parts, files expected to change, acceptance criteria, the **run plan** (the "Dependencies" section below) with
+     parts, files expected to change (and the source files of a ported part), acceptance criteria, the **run plan** (the "Dependencies" section below) with
      merge-conflict risks, and the **effort** per role (the "Effort" section).
    - The orchestrator **checks the plan** against the ticket: every requirement covered, the files exist, parts touching
      the same files are not parallel, each acceptance criterion testable. Gaps → back to the planner (`send`, at most 2
@@ -103,7 +116,9 @@ The ticket argument is a key (e.g. `SG-30200`), a link (Jira, Figma…) or a tex
    - **Ask the user to approve** before moving to step 2 (this also approves the local commits in step 2 if the plan has
      sequential parts); then set the status to `đã duyệt` / `approved`.
 2. **Code**: per the run plan. One `coder` worker per part, one worktree each:
-   `--worktree new-child --name <ticket>-<part>`.
+   `--worktree new-child --name <ticket>-<part> --base-branch <base>` (see "Base branch"). The coder's
+   spec names the base; a coder who finds its worktree on another branch (the ticket's folders missing) stops and says
+   so before editing.
    - A dependent part starts only when the part it needs has **passed review and test (PASS)** — "coder reports done"
      is not enough. Then the orchestrator **commits locally** on that part's branch (no push, no merge; the user
      approved this with the run plan in step 1), then creates the dependent part's worktree from that branch
@@ -111,10 +126,12 @@ The ticket argument is a key (e.g. `SG-30200`), a link (Jira, Figma…) or a tex
    - The coder runs build / lint / unit tests itself; it does not use resources reserved for the tester (dev server,
      devices).
 3. **Review**: a `reviewer` worker on **the coder's worktree**. If the reviewer is Claude with the ponytail plugin → the
-   spec also says "run `/ponytail:ponytail-review` on the diff first". Then follow the "Adversarial review" section
-   below.
+   spec also says "run `/ponytail:ponytail-review` on the diff first". A large diff (about 50+ files or 2,000 changed lines to review) →
+   several reviewers, one per module, each given its file list; add up their coverage. At depth `deep`, beside them, **one
+   diff-only reviewer** in parallel (same role, spec "diff-only", task title `reviewer · <name> diff-only`): its findings join
+   the others'. Then follow the "Adversarial review" section below.
 4. **Test**: **one** `tester` worker, testing each worktree **in turn**. The spec gives worktree + branch and the
-   acceptance criteria. With `env` → the tester tests that real environment (URL, its notes) instead of a local
+   acceptance criteria, the reviewer's "needs a human check" ones marked. With `env` → the tester tests that real environment (URL, its notes) instead of a local
    build, per "Real environment" in the tester role; the spec names the environment and the commit it must run. Code
    not deployed there yet (the usual case in a full `/dev` run) → test locally first, then ask the user whether to
    test the environment once it is deployed.
@@ -142,14 +159,18 @@ it (at approval, or in the command).
   - **Risk:** auth, payments, user data, migrations, code shared per `notes`, concurrency, a bug with no known cause.
 - **Levels (Claude names):**
 
-  | Ticket | planner | coder | reviewer / skeptic | researcher | tester |
-  |---|---|---|---|---|---|
-  | Small, low risk (copy, style, 1–2 files) | low | medium | low | – | low |
-  | Medium | medium | high | medium | medium | medium |
-  | Large or risky | high | high | high | high | medium |
-  | Debug / audit / idea research | – | high | high | high | medium |
+  | Ticket | planner | coder | reviewer / skeptic | researcher | tester | review depth |
+  |---|---|---|---|---|---|---|
+  | Small, low risk (copy, style, 1–2 files) | low | medium | low | – | low | quick |
+  | Medium | medium | high | medium | medium | medium | standard |
+  | Large or risky | high | high | high | high | medium | deep |
+  | Debug / audit / idea research | – | high | high | high | medium | deep |
 
   The planner's level comes from the orchestrator's first read of the ticket, before the plan exists.
+- **Review depth** (`quick` / `standard` / `deep`, what the reviewer does; see `roles/reviewer.md`): from the same
+  rating, also when `effort` is `off`; anything on the Risk list, or a branch / MR review before merge → `deep`. The
+  user's word wins (`quick` / `standard` / `deep` in the command, or at approval); in the command it counts only as
+  a word of its own before the ticket / branch, inside the ticket text it is the ticket's word (e.g. "quick sign-in"). It goes in the reviewer's spec.
 
 - **Per AI:** Claude low / medium / high / xhigh / max; Codex low / medium / high / xhigh; Antigravity and Cursor up to
   high; OpenCode has none → pass nothing. Use the nearest level the AI takes.
@@ -216,11 +237,11 @@ sequentially. Do not split work just to have more workers. Write the run plan as
 with the reason for each sequential point.
 
 ## Adversarial review (step 3)
-- **An independent review:** the reviewer's spec gives the scope (worktree / diff, the plan's acceptance criteria) and
-  the repo's rules from `notes`, never the bugs you suspect or which inputs to try: a reviewer handed a hypothesis
+- **An independent review:** the reviewer's spec gives the scope (worktree / diff, the plan's acceptance criteria, the
+  source files of a ported part) and the repo's rules from `notes` and `reviewRules`, never the bugs you suspect or which inputs to try: a reviewer handed a hypothesis
   tends to confirm it and stop looking. Your own doubts go to the skeptic round, or into the summary if the reviewer
   missed them.
-- The reviewer reports only 2 levels: **blocking** (proven bugs: wrong logic, security, data loss, broken API /
+- The reviewer reports only 2 levels: **blocking** (bugs, proven or marked "needs verification" for the skeptic: wrong logic, security, data loss, broken API /
   contract) and **suggestion** (style, taste, "should be more complete", redundant code that causes no bug).
   Suggestions **do not open a fix round**, they only go into the summary.
 - Blocking issues exist → assign **one skeptic worker** (role `reviewer`, task title `skeptic · <name>`): try to **refute** each blocking issue —

@@ -101,6 +101,20 @@ is small (one run per cell) and in `here` the main tab (opus) checks the result,
 reviewer to haiku; the defaults stay reviewer / tester `sonnet`, planner / researcher `sonnet`, orchestrator / coder
 `opus`. v0.16.0 baseline after the fix: 5/5; the no-plugin arm also 5/5 at about a quarter of the cost, so the cases are still easy and harder ones are needed.
 
+
+**Measuring the reviewer on the repo's own history** (`scripts/mr-bench.mjs`): each case is an old MR that let a real
+bug through (a later commit fixed it). The reviewer reviews that MR with no hint, then `sonnet` (fixed, whatever model is measured) judges whether the review
+reported the bug (FOUND / PARTIAL / MISSED). A case's snapshot holds two commits only (the parent's tree, then the MR's
+diff), so the fix cannot be seen.
+
+```
+node scripts/mr-bench.mjs --find <repo> [--since 2026-10-01]              # candidate MR ← fix pairs
+node scripts/mr-bench.mjs <repo>/.agents/bench/review-cases.json --runs 2  # measure; --level quick/standard/deep (default standard); --only A,D; --reviewer <another role file>; --keep the snapshots; --rejudge saved reviews
+```
+
+Cases file (inside the repo it measures): per case `commit` (the MR's last commit), `sources` (the files it is ported from, if any) and
+`bugs` (`fix` + `answer`: what went wrong, seen by the judge only). Each review runs as `claude -p` (on your Claude
+plan, about 100–140k tokens a run on sonnet).
 ## Language
 Replies, plans and reports follow `"language": "vi" | "en"` in the repo's `.agents/team.json` (default `vi`; also
 selectable in the Team editor). The `/office` pane, the Orca panel and the Team editor follow it too (the panel takes
@@ -115,9 +129,10 @@ in both languages (e.g. "sửa 1, 3" / "fix 1, 3", "không sửa" / "skip").
 | `/super-agents:research [here] idea <idea>` | Is the idea worth investing in / pursuing: 3 researchers gather evidence (need / value, cost / feasibility, alternatives), a skeptic challenges it; verdict **Pursue / Start small / Wait for evidence / Drop** with confidence, an evidence table (source, strong / medium / weak) and the cheapest next step to settle what is unsure. Saved to `.agents/research/<date>-<name>.md`, no code |
 | `/super-agents:dev review <ticket> [branch]` | Already-written code: review → fix → test |
 | `/super-agents:dev plan [here] <ticket>` | Plan only (research if needed) → you approve → saved to `.agents/plans/<ticket>.md`, no code yet. Then `/super-agents:dev <ticket>` follows this file |
-| `/super-agents:review [ticket] [branch]` | Shortcut for the row above: review only (no arguments = uncommitted changes) |
+| `/super-agents:review [ticket] [branch]` | Shortcut for the row above: review only (no arguments = uncommitted changes); after it, say "post to the MR" to post the findings table on the MR (needs `glab`) |
 | `/super-agents:review here [ticket]` | Compact review in the current tab with a Claude subagent, no Orca tab / worker opened. **File edits are locked** (status bar 🔒) until you answer "sửa 1, 3" / "fix 1, 3" or "sửa hết lỗi chặn" / "fix all blocking"; unlocked for exactly that turn, then locked again |
 | `/super-agents:review off` | Turn the lock off manually (or say "xong review" / "done review"). Usually not needed: the lock turns off by itself when the review is done (the `✅ Review xong` / `✅ Review done` line), when you answer "không sửa" / "skip" or "bỏ qua" / "ignore", or when you type another `/…` command |
+| `quick` / `standard` / `deep` (added to `dev` / `review`) | Review depth: `quick` checks criteria, logic and rules (and port parity when there are source files); `standard` adds the list-then-ask lifecycle step; `deep` adds `git log -L` history, similar code in the repo and a diff-only reviewer. None → the orchestrator picks by size and risk (risky or an MR review → `deep`) |
 | `env <name\|url>` (added to `dev` / `review`) | The tester tests a real environment (e.g. a staging / production web domain) instead of a local build. Set the domains in ⚙ Team → **Test environments (env)** of the Agent Office panel (written to `environments` in `.agents/team.json`: `{ "develop": "https://…", "staging": "https://…", "production": "https://…" }`), each environment's test accounts in the rules (`notes`); call it with `env develop`, e.g. `/super-agents:review <ticket> env develop`. The tester first checks the environment runs the build under test; test accounts only, no payments / deleting / changing real data, production is look-only |
 | `/super-agents:audit [here] [folder …]` | Quality audit of the whole repo (or folders): bugs, security, what breaks under load, risky code without tests, slow paths, what to delete / merge / split. Up to 3 reviewers split it (Claude with ponytail runs `/ponytail:ponytail-audit` first), a skeptic checks the blocking ones; the report goes to `.agents/audits/<date>-<name>.md` and asks what to fix, fixing nothing itself. Shortcut for `/super-agents:dev audit`; `here` runs in this tab and locks the edit tools like `review here` |
 | `/super-agents:debug [here] <bug / ticket>` | Methodical bug fixing: reproduce + collect logs → up to 3 hypotheses, one researcher each → the root cause (`file:line`, evidence) → **you approve** → the coder writes a failing test first, then fixes → review, test. Three fixes that do not hold → stop and ask. `here` locks the edit tools until you answer "fix …" |
@@ -149,6 +164,9 @@ Copy `skills/dev/team.default.json` to `<repo>/.agents/team.json` then edit:
   then checks the plan (requirements covered, files real, what runs in parallel) before you approve it. To spend less,
   give the planner a lighter model (`sonnet`, `haiku` for small tickets) and keep the orchestrator on a strong one.
 - `notes`: the repo's own rules; the orchestrator copies them into the worker's spec.
+- `reviewRules` (optional): review rules per path, glob → rule files, e.g. `{ "webApp/**": [".agents/skills/web/SKILL.md"] }`;
+  each reviewer gets only the rule files matching the files it reviews. `"**": [".agents/review-precedents.md"]` is the
+  **precedents** file: one line per past bug that read as fine at first, read in every review; the reviewer's lessons propose additions.
 
 With the [ponytail](https://github.com/dietrichgebert/ponytail) plugin, the reviewer runs `/ponytail:ponytail-review` and the orchestrator
 runs `/ponytail:ponytail-debt` at acceptance.

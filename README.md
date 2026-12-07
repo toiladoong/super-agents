@@ -98,6 +98,20 @@ Mọi model đều bắt được lỗi và chia đúng thứ tự; reviewer hai
 (một lần mỗi ô) và ở `here` tab chính (opus) soát lại kết quả, nên chưa đủ để hạ reviewer xuống haiku; mặc định giữ
 reviewer / tester `sonnet`, planner / researcher `sonnet`, orchestrator / coder `opus`. Điểm gốc v0.16.0 sau khi sửa: 5/5; bản không plugin cũng 5/5, rẻ hơn khoảng 4 lần, tức các trường hợp còn dễ, cần thêm trường hợp khó.
 
+
+**Đo reviewer bằng lịch sử của chính repo** (`scripts/mr-bench.mjs`): mỗi trường hợp là một MR cũ đã để lọt lỗi thật
+(sau đó có commit fix). Reviewer review MR đó mà không được gợi ý, rồi model `sonnet` (cố định, đo model nào cũng vậy) chấm review có nêu lỗi đó không
+(FOUND / PARTIAL / MISSED). Snapshot của mỗi MR chỉ có hai commit (cây của commit cha, rồi diff của MR), nên reviewer
+không thể thấy commit fix.
+
+```
+node scripts/mr-bench.mjs --find <repo> [--since 2026-10-01]              # gợi ý cặp MR gốc ← commit fix
+node scripts/mr-bench.mjs <repo>/.agents/bench/review-cases.json --runs 2  # đo; --level quick/standard/deep (mặc định standard); --only A,D; --reviewer <file vai khác>; --keep giữ snapshot; --rejudge chấm lại
+```
+
+File case (đặt trong chính repo được đo): mỗi case có `commit` (commit cuối của MR), `sources` (file gốc nếu phần đó port từ nền tảng
+khác) và `bugs` (`fix` + `answer`: lỗi là gì, chỉ model chấm thấy). Mỗi lần review chạy bằng `claude -p` (tính vào
+gói Claude của bạn, khoảng 100–140k token một lần với sonnet).
 ## Ngôn ngữ
 Mặc định **tiếng Việt**. Đặt `"language": "en"` trong `.agents/team.json` của repo (hoặc chọn trong editor Team) để AI
 trả lời, viết kế hoạch và báo cáo bằng tiếng Anh; pane `/office`, panel Agent Office và editor Team của
@@ -113,9 +127,10 @@ tiếng Anh đều được hiểu ("sửa 1, 3" / "fix 1, 3", "không sửa" / 
 | `/super-agents:research [here] idea <ý tưởng>` | Đánh giá ý tưởng có đáng đầu tư / theo đuổi: 3 researcher thu thập bằng chứng (nhu cầu / giá trị, chi phí / khả thi, phương án khác), skeptic phản biện; kết luận **Theo đuổi / Làm bản nhỏ trước / Chờ thêm bằng chứng / Bỏ** kèm độ tin cậy, bảng bằng chứng (nguồn, mạnh / vừa / yếu) và bước rẻ nhất để làm rõ điều chưa chắc. Lưu `.agents/research/<ngày>-<tên>.md`, không code |
 | `/super-agents:dev review <ticket> [nhánh]` | Code đã viết sẵn: review → sửa → test |
 | `/super-agents:dev plan [here] <ticket>` | Chỉ lập kế hoạch (research nếu cần) → bạn duyệt → lưu `.agents/plans/<ticket>.md`, chưa code. Sau đó `/super-agents:dev <ticket>` làm theo file này |
-| `/super-agents:review [ticket] [nhánh]` | Lối tắt của dòng trên: chỉ review (không tham số = thay đổi chưa commit) |
+| `/super-agents:review [ticket] [nhánh]` | Lối tắt của dòng trên: chỉ review (không tham số = thay đổi chưa commit); review xong nói "đăng lên MR" để đăng bảng lỗi lên MR (cần `glab`) |
 | `/super-agents:review here [ticket]` | Review gọn trong tab đang mở bằng subagent Claude, không mở tab / worker Orca. **Khoá sửa file** (thanh trạng thái 🔒) tới khi bạn trả lời "sửa 1, 3" / "sửa hết lỗi chặn"; mở đúng lượt đó rồi khoá lại |
 | `/super-agents:review off` | Tắt khoá bằng tay (hoặc nói "xong review"). Thường không cần: khoá tự tắt khi review xong (dòng `✅ Review xong`), khi bạn trả lời "không sửa" / "bỏ qua", hoặc khi bạn gõ lệnh `/…` khác |
+| `quick` / `standard` / `deep` (thêm vào `dev` / `review`) | Mức review: `quick` soát tiêu chí, logic, luật (và so với bản gốc khi có file gốc); `standard` thêm liệt kê-rồi-hỏi vòng đời; `deep` thêm lịch sử `git log -L`, so với code tương tự trong repo và một reviewer chỉ đọc diff. Không ghi → orchestrator chọn theo cỡ và rủi ro (rủi ro hoặc review MR → `deep`) |
 | `env <tên\|url>` (thêm vào `dev` / `review`) | Tester test trên môi trường thật (vd. domain web staging / production) thay vì bản chạy local. Khai báo domain trong ⚙ Team → **Môi trường test (env)** của panel Agent Office (ghi vào `environments` của `.agents/team.json`: `{ "develop": "https://…", "staging": "https://…", "production": "https://…" }`), tài khoản test của từng môi trường ghi ở phần luật (`notes`); gọi bằng `env develop`, vd `/super-agents:review <ticket> env develop`. Tester kiểm tra môi trường đã có bản cần test chưa; chỉ dùng tài khoản test, không thanh toán / xoá / sửa dữ liệu thật, production chỉ xem |
 | `/super-agents:audit [here] [thư mục …]` | Rà chất lượng cả repo (hoặc các thư mục): lỗi, bảo mật, chỗ hỏng khi tải lớn, code rủi ro thiếu test, chỗ chậm, code nên xoá / gộp / tách. Tối đa 3 reviewer chia phần (Claude có ponytail chạy `/ponytail:ponytail-audit` trước), skeptic phản biện lỗi chặn; báo cáo lưu `.agents/audits/<ngày>-<tên>.md`, hỏi sửa mục nào, không tự sửa. Lối tắt của `/super-agents:dev audit`; `here` chạy gọn trong tab, khoá sửa file như `review here` |
 | `/super-agents:debug [here] <lỗi / ticket>` | Sửa lỗi có phương pháp: tái hiện + thu log → tối đa 3 giả thuyết, mỗi researcher kiểm một → báo nguyên nhân gốc (`file:line`, bằng chứng) → **bạn duyệt** → coder viết test đỏ trước rồi sửa → review, test. Sửa 3 lần không được thì dừng hỏi. `here` khoá sửa file tới khi bạn trả lời "sửa …" |
@@ -147,6 +162,9 @@ Chép `skills/dev/team.default.json` vào `<repo>/.agents/team.json` rồi chỉ
   hoạch (đủ yêu cầu, file có thật, phần nào chạy song song) trước khi đưa bạn duyệt. Muốn rẻ hơn thì cho planner model
   nhẹ (`sonnet`, ticket nhỏ có thể `haiku`) và giữ orchestrator ở model mạnh.
 - `notes`: luật riêng của repo, orchestrator chép vào spec của worker.
+- `reviewRules` (tuỳ chọn): luật review theo đường dẫn, glob → file luật, vd `{ "webApp/**": [".agents/skills/web/SKILL.md"] }`;
+  reviewer chỉ được giao các file luật khớp với file nó review. `"**": [".agents/review-precedents.md"]` là file
+  **tiền lệ**: mỗi dòng một lỗi cũ từng bị đọc lướt là "không sao", reviewer đọc ở mọi lượt; bài học của reviewer đề xuất thêm vào đó.
 
 Có plugin [ponytail](https://github.com/dietrichgebert/ponytail) thì reviewer chạy `/ponytail:ponytail-review` và orchestrator
 chạy `/ponytail:ponytail-debt` lúc nghiệm thu.
