@@ -8,7 +8,7 @@ import { TEAM_FILE, TEXT, languageOf } from './i18n'
 import type { Lang } from './i18n'
 import { DENY_REASON, afterPrompt, afterReviewCommand, afterTurn, guardStatus, isLockedEdit, suggestionAfterTurn } from './review-guard'
 import type { ReviewGuard } from './review-guard'
-import { NO_WORKER, afterCommand, afterEdit, afterPrompt as evidenceAfterPrompt, refusal } from './evidence-guard'
+import { NO_WORKER, afterCommand, afterEdit, afterPrompt as evidenceAfterPrompt, refusalReading } from './evidence-guard'
 import { NO_APPROVAL, approvalOf, deployRefusal, targetsOf } from './deploy-guard'
 import { elapsed, officeSvg } from './office-svg'
 
@@ -158,7 +158,8 @@ export const register: Register = (on) => {
   for (const tool of ['Bash', 'PowerShell'] as const) {
     on('tool.call', { tool }, async ($, e, next) => {
       const command = String((e as { command?: unknown }).command ?? '')
-      const reason = refusal(await read($, evidenceGuard), command)
+      // A report sent from a file (--body-file, $(cat …), Get-Content …) is read and held to the same rules.
+      const reason = await refusalReading(await read($, evidenceGuard), command, (path) => $.fs.read(path))
       if (reason) return { deny: reason }
       const ran = await next(e)
       if (ran.deny === undefined) await update($, evidenceGuard, (guard) => afterCommand(guard, command))

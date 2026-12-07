@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { EVIDENCE_DENY_REASON, NO_WORKER, REPORT_DENY_REASON, afterCommand, afterEdit, afterPrompt, isCheckCommand, isSuccessReport, refusal, workerRole } from '../hooks/evidence-guard'
+import { EVIDENCE_DENY_REASON, NO_WORKER, REPORT_DENY_REASON, afterCommand, afterEdit, afterPrompt, isCheckCommand, isSuccessReport, refusal, refusalReading, reportFileOf, unreadableReportReason, workerRole } from '../hooks/evidence-guard'
 
 const TASK = 'You are working inside Orca, a multi-agent IDE. Your task ID is: task_7ee9 === TASK === Read E:/x/skills/dev/roles/coder.md and follow it.'
 const DIFF_STAT = 'git diff --stat: a.ts | 2 +-, 1 file changed, 1 insertion(+), 1 deletion(-)'
@@ -88,4 +88,47 @@ test('in a coder worker the mod refuses the success report until a check ran, in
   expect((await powershell(DONE)).deny).toBeUndefined()
   await powershell("Set-Content -Path a.ts -Value 'c'")
   expect((await bash(DONE)).deny).toBe(EVIDENCE_DENY_REASON)
+})
+
+test('a report sent from a file names that file', async () => {
+  expect(reportFileOf(`${BARE} --body-file report.md`)).toBe('report.md')
+  expect(reportFileOf(String.raw`orca orchestration send --type worker_done --body-file="C:\tmp\my report.md"`)).toBe(String.raw`C:\tmp\my report.md`)
+  expect(reportFileOf('orca orchestration send --type worker_done --body "$(cat /tmp/report.md)"')).toBe('/tmp/report.md')
+  expect(reportFileOf(String.raw`orca orchestration send --type worker_done --body (Get-Content -Raw 'C:\tmp\r.md')`)).toBe(String.raw`C:\tmp\r.md`)
+  expect(reportFileOf(String.raw`orca orchestration send --type worker_done --body "$(Get-Content C:\tmp\r.md -Raw)"`)).toBe(String.raw`C:\tmp\r.md`)
+  expect(reportFileOf(DONE)).toBeNull()
+})
+
+test('a report sent from a file is read and held to the same rules', async () => {
+  const files: Record<string, string> = {
+    'good.md': `Changed a.ts.\npnpm test: 12 pass, 0 fail.\n${DIFF_STAT}\n`,
+    'bare.md': 'Changed a.ts.\n',
+  }
+  const readFile = async (path: string) => {
+    const text = files[path]
+    if (text === undefined) throw new Error('ENOENT')
+    return text
+  }
+  const checked = afterCommand(afterEdit(afterPrompt(NO_WORKER, TASK)), 'pnpm test')
+  const send = 'orca orchestration send --type worker_done --outcome succeeded --subject "done"'
+  expect(await refusalReading(checked, `${send} --body-file bare.md`, readFile)).toBe(REPORT_DENY_REASON)
+  expect(await refusalReading(checked, `${send} --body "$(cat 'bare.md')"`, readFile)).toBe(REPORT_DENY_REASON)
+  expect(await refusalReading(checked, `${send} --body-file "good.md"`, readFile)).toBeNull()
+  expect(await refusalReading(checked, `${send} --body "$(cat good.md)"`, readFile)).toBeNull()
+  expect(await refusalReading(checked, `${send} --body (Get-Content -Raw good.md)`, readFile)).toBeNull()
+  expect(await refusalReading(checked, `${send} --body-file missing.md`, readFile)).toBe(unreadableReportReason('missing.md'))
+  expect(await refusalReading(checked, DONE, readFile)).toBeNull() // written in the command: no file read
+})
+
+test('the mod refuses a report whose file it cannot read', async ($, on) => {
+  // Under the test kit nothing implements $.fs.read, so every report file is unreadable here.
+  on('prompt.submit', async ($, e) => e as never)
+  on('tool.call', async () => ({ result: 'ok' }) as never)
+  const powershell = (command: string) => $.tool.call({ tool: 'PowerShell', command } as never) as Promise<{ deny?: string }>
+  await $.prompt.submit({ text: TASK } as never)
+  await $.tool.call({ tool: 'Edit', file_path: 'a.ts', old_string: 'a', new_string: 'b' } as never)
+  await powershell('pnpm test')
+  const send = 'orca orchestration send --type worker_done --outcome succeeded --subject "done"'
+  expect((await powershell(`${send} --body-file C:/tmp/report.md`)).deny).toBe(unreadableReportReason('C:/tmp/report.md'))
+  expect((await powershell(DONE)).deny).toBeUndefined()
 })

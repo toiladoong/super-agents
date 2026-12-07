@@ -89,15 +89,47 @@ export const REPORT_DENY_REASON =
   'the last edit, word for word (e.g. "pnpm test"), with its result (pass / fail counts or exit code), and the ' +
   '`git diff --stat` summary ("N files changed, …"). With no check, "no test: <why>" and the diff stat.'
 
-// Why the command is refused, or null when it may run.
-export function refusal(state: EvidenceGuard, command: string): string | null {
+// The file a report is sent from: `--body-file <path>`, or a body read by `$(cat <path>)` / `(Get-Content <path>)`.
+const BODY_FILE = /--body-file(?:\s+|=)(?:"([^"]+)"|'([^']+)'|(\S+))/
+const BODY_READ =
+  /(?:\$\(|\()\s*(?:cat|Get-Content|gc|type)(?:\s+-(?:Raw|Path|LiteralPath|Encoding\s+\S+))*\s+(?:"([^"]+)"|'([^']+)'|([^\s)'"]+))/i
+
+export function reportFileOf(command: string): string | null {
+  const match = BODY_FILE.exec(command) ?? BODY_READ.exec(command)
+  return match ? (match[1] ?? match[2] ?? match[3] ?? null) : null
+}
+
+export function unreadableReportReason(path: string): string {
+  return (
+    `super-agents (evidence before done): cannot read the report file "${path}", so its evidence cannot be checked. ` +
+    'Give a path that exists (absolute, or from the session folder), or write the report in the command itself.'
+  )
+}
+
+// `refusal` for a command whose report may be in a file: that file is read (with `readFile`, the hook's `$.fs.read`)
+// and held to the same rules; a file that cannot be read refuses the report.
+export async function refusalReading(
+  state: EvidenceGuard,
+  command: string,
+  readFile: (path: string) => Promise<string>,
+): Promise<string | null> {
+  const path = state.role === 'coder' && isSuccessReport(command) ? reportFileOf(command) : null
+  if (!path) return refusal(state, command)
+  const text = await readFile(path).catch(() => null)
+  return text === null ? unreadableReportReason(path) : refusal(state, command, text)
+}
+
+// Why the command is refused, or null when it may run. `reportText` is the content of the file the report is sent
+// from (`reportFileOf`), read by the hook; the same rules hold for it as for a report written in the command.
+export function refusal(state: EvidenceGuard, command: string, reportText?: string): string | null {
   if (state.role !== 'coder' || !isSuccessReport(command) || !state.hasEdited) return null
-  const hasNoCheckReason = NO_CHECK_REASON.test(command)
+  const text = reportText === undefined ? command : `${command}\n${reportText}`
+  const hasNoCheckReason = NO_CHECK_REASON.test(text)
   if (state.checks.length === 0 && !hasNoCheckReason) return EVIDENCE_DENY_REASON
-  if (!DIFF_STAT.test(command)) return REPORT_DENY_REASON
+  if (!DIFF_STAT.test(text)) return REPORT_DENY_REASON
   if (hasNoCheckReason) return null
-  const report = command.replace(/\s+/g, ' ')
-  return state.checks.some((check) => report.includes(check)) && RESULT.test(command) ? null : REPORT_DENY_REASON
+  const report = text.replace(/\s+/g, ' ')
+  return state.checks.some((check) => report.includes(check)) && RESULT.test(text) ? null : REPORT_DENY_REASON
 }
 
 export function afterPrompt(state: EvidenceGuard, prompt: string): EvidenceGuard {

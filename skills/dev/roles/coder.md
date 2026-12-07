@@ -26,7 +26,9 @@ command with its exit code and the lines that show the result (pass / fail count
 fine" or an earlier run are not evidence; a command you did not run is reported as not run. In Claude, the plugin's hook
 refuses a `worker_done --outcome succeeded` while you edited files and ran no build / lint / test after the last edit,
 or when the report text lacks the check command word for word with its result, or the `git diff --stat` summary line
-("N files changed"); a part with no check says why in the report ("no test: <why>") and still gives the diff stat.
+("N files changed"); a part with no check says why in the report ("no test: <why>") and still gives the diff stat. A
+report sent from a file (`--body-file <path>`, `$(cat <path>)`, `Get-Content <path>`) is read and held to the same
+rules; a file the hook cannot read refuses the report.
 
 ## Don't
 Commit, push, switch branches, change things out of scope.
