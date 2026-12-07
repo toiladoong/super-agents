@@ -7,8 +7,8 @@
   const POLL_MS = 3000
   // Workers are titled "<role> · <part>" by the dev skill; a leading role word wins, else the first one in the title
   // ("SG-1 coder fix …", as orchestrators sometimes name tasks their own way).
-  const LEADING_ROLE = /^(orchestrator|researcher|designer|planner|coder|reviewer|skeptic|tester)\b/i
-  const ANY_ROLE = /\b(orchestrator|researcher|designer|planner|coder|reviewer|skeptic|tester)\b/i
+  const LEADING_ROLE = /^(orchestrator|researcher|designer|planner|coder|reviewer|skeptic|tester|devops)\b/i
+  const ANY_ROLE = /\b(orchestrator|researcher|designer|planner|coder|reviewer|skeptic|tester|devops)\b/i
 
   let agents = []
   let isRefreshing = false

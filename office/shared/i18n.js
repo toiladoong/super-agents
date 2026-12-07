@@ -169,7 +169,7 @@
         <li>Giơ tay, bong bóng "!" đỏ: <b>cần bạn</b> (agent đang hỏi duyệt hoặc chờ trả lời)</li>
         <li>Bong bóng "…" và cốc cà phê: <b>đang chờ</b></li>
         <li>Dấu "✓", ngả ghế: <b>xong</b>, rời bàn sau 10 phút</li>
-        <li>Áo theo vai, chữ trên ngực: <b>O</b> tím orchestrator · <b>RS</b> xanh dương researcher · <b>P</b> xanh ngọc planner · <b>C</b> xanh lá coder · <b>RV</b> cam reviewer · <b>S</b> vàng skeptic · <b>T</b> hồng tester · <b>D</b> nâu designer · áo xám không chữ: chưa rõ vai</li>
+        <li>Áo theo vai, chữ trên ngực: <b>O</b> tím orchestrator · <b>RS</b> xanh dương researcher · <b>P</b> xanh ngọc planner · <b>C</b> xanh lá coder · <b>RV</b> cam reviewer · <b>S</b> vàng skeptic · <b>T</b> hồng tester · <b>D</b> nâu designer · <b>DO</b> xám đen devops · áo xám không chữ: chưa rõ vai</li>
         <li>Màu tóc theo AI: cam Claude · đen Codex · xanh Antigravity · tím Cursor · nâu OpenCode</li>
         <li>Rê chuột lên bàn: tên, AI, vai, trạng thái, thời gian</li>
         <li>Bấm vào bàn: thẻ câu trả lời cuối của agent, sao chép, và <b>🔊 Đọc</b> thành tiếng nếu đã cài VieNeu-TTS (tuỳ chọn, qua <code>/super-agents:setup</code>; chọn giọng trong <b>⚙ Team</b>)</li>
@@ -187,6 +187,7 @@
         <li><code>/super-agents:audit [here] [thư mục]</code> rà cả repo (hoặc thư mục) tìm lỗi, chỗ chậm, code thừa (dùng ponytail-audit); báo bảng đánh số, không sửa gì</li>
         <li><code>/super-agents:research [here] idea &lt;ý tưởng&gt;</code> thu thập bằng chứng (nhu cầu, chi phí, phương án khác, có phản biện) rồi kết luận có nên theo đuổi; bỏ <code>idea</code> để hỏi một câu thường</li>
         <li><code>/super-agents:design [here] system | &lt;ticket&gt;</code> dựng design system từ code, hoặc thiết kế ticket chưa có thiết kế (màn, trạng thái, focus; Figma hoặc HTML mockup) rồi dừng cho bạn duyệt</li>
+        <li><code>/super-agents:ops setup | deploy &lt;env&gt; | check</code> dựng Docker / Caddy (HTTPS miễn phí) / VPS khi chưa có, deploy không gián đoạn có rollback, cảnh báo Telegram, kiểm môi trường; deploy chỉ chạy khi bạn gõ "deploy &lt;env&gt;"</li>
         <li><code>/super-agents:debug [here] &lt;lỗi&gt;</code> tìm nguyên nhân gốc (tái hiện, giả thuyết, bằng chứng) rồi mới sửa, test trước</li>
         <li><code>/super-agents:dev status</code> xem worker nào đang làm / rảnh</li>
         <li><code>/super-agents:setup</code> cài nốt phần máy này còn thiếu: panel này, skill orchestration, bản cho Codex; tuỳ chọn graphify, giọng đọc VieNeu-TTS</li>
@@ -198,7 +199,7 @@
         <li>Hand raised, red "!" bubble: <b>needs you</b> (the agent is asking for approval or an answer)</li>
         <li>"…" bubble and a coffee cup: <b>waiting</b></li>
         <li>"✓", leaning back: <b>done</b>, leaves the desk after 10 minutes</li>
-        <li>Shirt by role, letter on the chest: <b>O</b> purple orchestrator · <b>RS</b> blue researcher · <b>P</b> teal planner · <b>C</b> green coder · <b>RV</b> orange reviewer · <b>S</b> yellow skeptic · <b>T</b> pink tester · <b>D</b> brown designer · grey with no letter: role unknown</li>
+        <li>Shirt by role, letter on the chest: <b>O</b> purple orchestrator · <b>RS</b> blue researcher · <b>P</b> teal planner · <b>C</b> green coder · <b>RV</b> orange reviewer · <b>S</b> yellow skeptic · <b>T</b> pink tester · <b>D</b> brown designer · <b>DO</b> charcoal devops · grey with no letter: role unknown</li>
         <li>Hair by AI: orange Claude · black Codex · blue Antigravity · purple Cursor · brown OpenCode</li>
         <li>Hover a desk: name, AI, role, state, time</li>
         <li>Click a desk: a card with the agent's last reply, Copy, and <b>🔊 Read</b> aloud when VieNeu-TTS is installed (optional, via <code>/super-agents:setup</code>; pick the voice in <b>⚙ Team</b>)</li>
@@ -216,6 +217,7 @@
         <li><code>/super-agents:audit [here] [folder]</code> audits the whole repo (or folders) for bugs, slow paths, dead code (with ponytail-audit); a numbered report, fixes nothing</li>
         <li><code>/super-agents:research [here] idea &lt;idea&gt;</code> gathers evidence (need, cost, alternatives, challenged by a skeptic) and says whether it is worth pursuing; without <code>idea</code>, answers a question</li>
         <li><code>/super-agents:design [here] system | &lt;ticket&gt;</code> builds the design system out of the code, or designs a ticket that has none (screens, states, focus; Figma or an HTML mockup), then stops for your approval</li>
+        <li><code>/super-agents:ops setup | deploy &lt;env&gt; | check</code> sets up Docker / Caddy (free HTTPS) / a VPS when missing, deploys with zero downtime and rollback, Telegram alerts, checks an environment; a deploy runs only after you type "deploy &lt;env&gt;"</li>
         <li><code>/super-agents:debug [here] &lt;bug&gt;</code> finds the root cause (reproduce, hypotheses, evidence) before a test-first fix</li>
         <li><code>/super-agents:dev status</code> shows which workers are busy / free</li>
         <li><code>/super-agents:setup</code> installs what this machine still lacks: this panel, the orchestration skill, the Codex plugin; optionally graphify and the VieNeu-TTS voice</li>

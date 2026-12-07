@@ -2,7 +2,7 @@
 
 English: [README.en.md](README.en.md)
 
-Nhóm agent chạy trong Orca: **orchestrator** điều phối **researcher**, **designer**, **planner**, **coder**, **reviewer**, **tester**
+Nhóm agent chạy trong Orca: **orchestrator** điều phối **researcher**, **designer**, **planner**, **coder**, **reviewer**, **tester**, **devops**
 cho một ticket. Mỗi vai chạy bằng AI / model nào là cấu hình theo repo (mặc định Claude).
 
 ## Cài
@@ -134,6 +134,7 @@ tiếng Anh đều được hiểu ("sửa 1, 3" / "fix 1, 3", "không sửa" / 
 | `env <tên\|url>` (thêm vào `dev` / `review`) | Tester test trên môi trường thật (vd. domain web staging / production) thay vì bản chạy local. Khai báo domain trong ⚙ Team → **Môi trường test (env)** của panel Agent Office (ghi vào `environments` của `.agents/team.json`: `{ "develop": "https://…", "staging": "https://…", "production": "https://…" }`), tài khoản test của từng môi trường ghi ở phần luật (`notes`); gọi bằng `env develop`, vd `/super-agents:review <ticket> env develop`. Tester kiểm tra môi trường đã có bản cần test chưa; chỉ dùng tài khoản test, không thanh toán / xoá / sửa dữ liệu thật, production chỉ xem |
 | `/super-agents:audit [here] [thư mục …]` | Rà chất lượng cả repo (hoặc các thư mục): lỗi, bảo mật, chỗ hỏng khi tải lớn, code rủi ro thiếu test, chỗ chậm, code nên xoá / gộp / tách. Tối đa 3 reviewer chia phần (Claude có ponytail chạy `/ponytail:ponytail-audit` trước), skeptic phản biện lỗi chặn; báo cáo lưu `.agents/audits/<ngày>-<tên>.md`, hỏi sửa mục nào, không tự sửa. Lối tắt của `/super-agents:dev audit`; `here` chạy gọn trong tab, khoá sửa file như `review here` |
 | `/super-agents:design [here] system \| <ticket>` | Designer lo UI / UX. `system`: dựng design system từ code đang có (token, danh mục component, chỗ lệch nhau) vào `.agents/design/system.md` + `tokens.json`. Ticket: thiết kế mọi màn và trạng thái (loading, rỗng, lỗi, chữ dài), luồng, đường Back, focus / D-pad, chỉ dùng token / component của design system; lên Figma khi có `design.figma`, không thì `<plan>.design.html` cạnh file plan. Dừng cho bạn duyệt, không code. Lối tắt của `/super-agents:dev design`. Trong `/dev`, ticket giao diện chưa có thiết kế thì designer tự làm bước này, thêm mục UI / UX vào plan và soát ảnh tester chụp sau test; `no-design` để bỏ |
+| `/super-agents:ops setup | deploy <env> | check [env]` | Devops lo môi trường: dựng hạ tầng khi chưa có (Dockerfile, compose, Caddy với HTTPS miễn phí, `deploy.sh` / `rollback.sh`, cảnh báo Telegram; trên VPS: Docker, firewall, SSH chỉ bằng key), deploy client side (rsync, đổi symlink) hoặc server side (image qua `docker save | zstd | ssh`, blue-green không gián đoạn), rollback, kiểm health / bảo mật / cảnh báo. **Hook chặn** mọi lệnh deploy, rollback và lệnh sửa server tới khi chính bạn gõ "deploy <env>" / "rollback <env>" / "setup <env>" trong tab đó, chỉ cho lượt đó. Lối tắt của `/super-agents:dev ops` |
 | `/super-agents:debug [here] <lỗi / ticket>` | Sửa lỗi có phương pháp: tái hiện + thu log → tối đa 3 giả thuyết, mỗi researcher kiểm một → báo nguyên nhân gốc (`file:line`, bằng chứng) → **bạn duyệt** → coder viết test đỏ trước rồi sửa → review, test. Sửa 3 lần không được thì dừng hỏi. `here` khoá sửa file tới khi bạn trả lời "sửa …" |
 | `/super-agents:dev status` | Bảng worker đang làm / rảnh / chờ |
 | `/super-agents:setup` | Cài nốt phần máy này còn thiếu (panel Agent Office trong Orca, skill orchestration, bản cho Codex; tuỳ chọn graphify, giọng đọc VieNeu-TTS), hỏi trước từng bước |
@@ -164,6 +165,7 @@ Chép `skills/dev/team.default.json` vào `<repo>/.agents/team.json` rồi chỉ
   nhẹ (`sonnet`, ticket nhỏ có thể `haiku`) và giữ orchestrator ở model mạnh.
 - `notes`: luật riêng của repo, orchestrator chép vào spec của worker.
 - `design` (tuỳ chọn): `{ "system": ".agents/design/system.md", "figma": "<link file Figma>" }` — design system của repo (file token / tài liệu hoặc thư viện Figma) và file Figma designer được vẽ thiết kế ticket vào. Trống thì designer tự tìm design system trong repo, thiết kế ticket bằng HTML mockup.
+- `ops` (tuỳ chọn): môi trường devops dựng và deploy, vd `{ "targets": { "production": { "host": "deploy@<ip>", "path": "/opt/<app>", "domain": "example.com", "mode": "server", "method": "save-ssh", "zeroDowntime": "blue-green" } }, "infraFiles": ["Dockerfile", "docker-compose.yml", "Caddyfile"] }`. `mode`: `static` (client side) / `server` (SSR). `method`: `save-ssh` / `registry` / `rsync`. `zeroDowntime`: `blue-green` / `retry` / `off`. Không ghi bí mật ở đây: chúng nằm trong `.env` trên server. `/ops setup` tự điền.
 - `reviewRules` (tuỳ chọn): luật review theo đường dẫn, glob → file luật, vd `{ "webApp/**": [".agents/skills/web/SKILL.md"] }`;
   reviewer chỉ được giao các file luật khớp với file nó review. `"**": [".agents/review-precedents.md"]` là file
   **tiền lệ**: mỗi dòng một lỗi cũ từng bị đọc lướt là "không sao", reviewer đọc ở mọi lượt; bài học của reviewer đề xuất thêm vào đó.
@@ -173,7 +175,7 @@ chạy `/ponytail:ponytail-debt` lúc nghiệm thu.
 
 ## Agent Office (plugin Orca, tuỳ chọn): panel văn phòng + sửa team.json trực quan
 Panel `office/`: văn phòng pixel trong sidebar phải của Orca, mỗi agent là một nhân viên ngồi bàn. Màu áo theo vai,
-chữ cái trên ngực áo (O orchestrator, RS researcher, P planner, C coder, RV reviewer, S skeptic, T tester, D designer);
+chữ cái trên ngực áo (O orchestrator, RS researcher, P planner, C coder, RV reviewer, S skeptic, T tester, D designer, DO devops);
 (đọc từ tên tab: `coder · …`), tóc theo AI; gõ phím = đang làm, giơ tay + "!" = cần bạn, "…" + cốc cà phê = đang chờ,
 "✓" = xong (rời bàn sau 10 phút). Rê chuột lên bàn để xem tên, vai, trạng thái, thời gian.
 

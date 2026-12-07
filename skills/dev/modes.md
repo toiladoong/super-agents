@@ -72,6 +72,26 @@ Only the designer works (`roles/designer.md`), then **stop**: no planner, coder,
 - `here`: no orchestrator tab, a `designer · <name>` subagent (`subagent_type` `general-purpose`: it writes files, a
   repo's read-only designer agent cannot; the designer's Claude model from team.json) does it.
 
+## Ops: `/dev ops setup [env] | deploy <env> [branch | commit] | check [env]`
+The devops role (`roles/devops.md`) for the repo's environments (`ops.targets` in team.json). **Always in the tab where
+it is called** (this tab, or the orchestrator's tab at step 5), never in an Orca worker: the plugin's mod refuses a
+deploy, a rollback and any change to a target server until the person's own prompt **in this session** says
+"deploy <env>" / "rollback <env>" / "setup <env>", and only for that turn and that environment. The tab does the
+guarded steps itself, or through a `devops · <env>` subagent in the same turn (`subagent_type` `general-purpose`).
+- **`setup [env]`:** per "setup" in the role. **First** ask the host and domain (when not in `ops.targets` yet) and save
+  the `ops.targets.<env>` entry in team.json before any command reaches the server: the guard knows a server only
+  from there, so a setup that saves it at the end would change the server unguarded. Then read-only (the app, the repo's infra files, the server when a host
+  is known), then report what it will create and change; the infra files are written and reviewed like code (a
+  reviewer subagent on them, the user approves); the server is changed only after the user answers "setup <env>".
+  At the end, complete the `ops.targets` entry (mode, method, health, version) on the user's yes.
+- **`deploy <env>`:** the branch / commit (default: the current `HEAD`) must have passed review and test, or the user
+  says to ship it anyway. Show what will ship (commit, image or release, target, the running commit to roll back to)
+  and **end the turn**; on "deploy <env>" run the role's "Deploy" steps in that turn and report the result. Something
+  off after the switch → report and offer "rollback <env>". A deploy the guard refused is never worked around.
+- **`check [env]`:** per "check" in the role, read-only (no go-ahead needed): a numbered report, blocking first; fixes
+  become a normal run (`/dev <the findings>`), deploys a `deploy`.
+- `/ops …` is the shortcut. The closing line is not `✅ Review xong`: ops does not use the review lock.
+
 ## Code already written: `/dev review <ticket> [branch]`
 Skip the Code step, start from Review on the written code.
 - **Where it runs:** no `branch` → the uncommitted changes in the current checkout, every worker uses

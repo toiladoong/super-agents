@@ -7,7 +7,7 @@ export const OFFICE_HELP: Record<Lang, string> = {
 - Giơ tay, bong bóng "!" đỏ: **cần bạn** (Claude Code đang hỏi duyệt một tool)
 - Bong bóng "…" và cốc cà phê: **đang chờ** (xong lượt, chờ bạn hoặc chờ việc)
 - Dấu "✓", ngả ghế: **xong** — rời bàn sau 10 phút
-- Áo theo vai, chữ trên ngực: **O** tím orchestrator · **RS** xanh dương researcher · **P** xanh ngọc planner · **C** xanh lá coder · **RV** cam reviewer · **S** vàng skeptic · **T** hồng tester · **D** nâu designer · áo xám không chữ: chưa rõ vai
+- Áo theo vai, chữ trên ngực: **O** tím orchestrator · **RS** xanh dương researcher · **P** xanh ngọc planner · **C** xanh lá coder · **RV** cam reviewer · **S** vàng skeptic · **T** hồng tester · **D** nâu designer · **DO** xám đen devops · áo xám không chữ: chưa rõ vai
 - Rê chuột lên bàn: mô tả, loại agent, tool vừa gọi
 
 **Dùng**
@@ -21,6 +21,7 @@ export const OFFICE_HELP: Record<Lang, string> = {
 - **\`/super-agents:audit [here] [thư mục]\`** rà cả repo (hoặc thư mục) tìm lỗi, chỗ chậm, code thừa (dùng ponytail-audit); báo bảng đánh số, không sửa gì
 - **\`/super-agents:research [here] idea <ý tưởng>\`** thu thập bằng chứng (nhu cầu, chi phí, phương án khác, có phản biện) rồi kết luận có nên theo đuổi; bỏ \`idea\` để hỏi một câu thường
 - **\`/super-agents:design [here] system | <ticket>\`** dựng design system từ code, hoặc thiết kế ticket chưa có thiết kế (màn, trạng thái, focus; Figma hoặc HTML mockup) rồi dừng cho bạn duyệt
+- **\`/super-agents:ops setup | deploy <env> | check\`** dựng Docker / Caddy (HTTPS miễn phí) / VPS khi chưa có, deploy không gián đoạn có rollback, cảnh báo Telegram, kiểm môi trường; deploy chỉ chạy khi bạn gõ **\`deploy <env>\`**
 - **\`/super-agents:debug [here] <lỗi>\`** tìm nguyên nhân gốc (tái hiện, giả thuyết, bằng chứng) rồi mới sửa, test trước
 - **\`/super-agents:dev status\`** xem worker nào đang làm / rảnh
 - **\`/super-agents:setup\`** cài nốt phần máy này còn thiếu: panel Orca, skill orchestration, bản cho Codex
@@ -31,7 +32,7 @@ export const OFFICE_HELP: Record<Lang, string> = {
 - Hand raised, red "!" bubble: **needs you** (Claude Code is asking to approve a tool)
 - "…" bubble and a coffee cup: **waiting** (turn finished, waiting for you or for work)
 - "✓", leaning back: **done** — leaves the desk after 10 minutes
-- Shirt by role, letter on the chest: **O** purple orchestrator · **RS** blue researcher · **P** teal planner · **C** green coder · **RV** orange reviewer · **S** yellow skeptic · **T** pink tester · **D** brown designer · grey with no letter: role unknown
+- Shirt by role, letter on the chest: **O** purple orchestrator · **RS** blue researcher · **P** teal planner · **C** green coder · **RV** orange reviewer · **S** yellow skeptic · **T** pink tester · **D** brown designer · **DO** charcoal devops · grey with no letter: role unknown
 - Hover a desk: description, agent type, last tool
 
 **Use**
@@ -45,6 +46,7 @@ export const OFFICE_HELP: Record<Lang, string> = {
 - **\`/super-agents:audit [here] [folder]\`** audits the whole repo (or folders) for bugs, slow paths, dead code (with ponytail-audit); a numbered report, fixes nothing
 - **\`/super-agents:research [here] idea <idea>\`** gathers evidence (need, cost, alternatives, challenged by a skeptic) and says whether it is worth pursuing; without \`idea\`, answers a question
 - **\`/super-agents:design [here] system | <ticket>\`** builds the design system out of the code, or designs a ticket that has none (screens, states, focus; Figma or an HTML mockup), then stops for your approval
+- **\`/super-agents:ops setup | deploy <env> | check\`** sets up Docker / Caddy (free HTTPS) / a VPS when missing, deploys with zero downtime and rollback, Telegram alerts, checks an environment; a deploy runs only after you type **\`deploy <env>\`**
 - **\`/super-agents:debug [here] <bug>\`** finds the root cause (reproduce, hypotheses, evidence) before a test-first fix
 - **\`/super-agents:dev status\`** shows which workers are busy / free
 - **\`/super-agents:setup\`** installs what this machine still lacks: the Orca panel, the orchestration skill, the Codex plugin

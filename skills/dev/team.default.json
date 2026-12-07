@@ -31,6 +31,10 @@
     "tester": {
       "agent": "claude",
       "model": "sonnet"
+    },
+    "devops": {
+      "agent": "claude",
+      "model": "sonnet"
     }
   },
   "environments": {},

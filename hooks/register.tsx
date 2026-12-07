@@ -9,6 +9,7 @@ import type { Lang } from './i18n'
 import { DENY_REASON, afterPrompt, afterReviewCommand, afterTurn, guardStatus, isLockedEdit, suggestionAfterTurn } from './review-guard'
 import type { ReviewGuard } from './review-guard'
 import { NO_WORKER, afterCommand, afterEdit, afterPrompt as evidenceAfterPrompt, refusal } from './evidence-guard'
+import { NO_APPROVAL, approvalOf, deployRefusal, targetsOf } from './deploy-guard'
 import { elapsed, officeSvg } from './office-svg'
 
 const PANE = 'agent-office'
@@ -21,6 +22,9 @@ const reviewSuggestion = atom({ plugin: 'super-agents', key: 'reviewSuggestion' 
 const reviewGuard = atom({ plugin: 'super-agents', key: 'reviewGuard' } as const, { isActive: false, isTurnAllowed: false })
 // Evidence before done, in a coder worker (rules in evidence-guard.ts).
 const evidenceGuard = atom({ plugin: 'super-agents', key: 'evidenceGuard' } as const, NO_WORKER)
+// Deploy / rollback / server changes need the person's go-ahead this turn (rules in deploy-guard.ts).
+const deployGuard = atom({ plugin: 'super-agents', key: 'deployGuard' } as const, NO_APPROVAL)
+const SHELLS = new Set(['Bash', 'PowerShell'])
 const EDITS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 const view = atom({ plugin: 'super-agents', key: 'view' } as const, { agents: [], error: null, now: 0, lang: 'vi' as Lang })
 
@@ -33,12 +37,16 @@ const loopKey = (agentId: string | undefined) => agentId ?? MAIN_KEY
 
 // The repo's `language` in .agents/team.json (Vietnamese when there is none). A session opened in a sub-folder
 // (e.g. webApp/) still finds the repo's file up to two levels above.
-async function readLanguage($: EngineInterface): Promise<Lang> {
+async function readTeamJson($: EngineInterface): Promise<string | null> {
   for (const path of [TEAM_FILE, `../${TEAM_FILE}`, `../../${TEAM_FILE}`]) {
     const teamJson = await $.fs.read(path).catch(() => null)
-    if (teamJson !== null) return languageOf(teamJson)
+    if (teamJson !== null) return teamJson
   }
-  return 'vi'
+  return null
+}
+
+async function readLanguage($: EngineInterface): Promise<Lang> {
+  return languageOf(await readTeamJson($))
 }
 
 async function refresh($: EngineInterface): Promise<void> {
@@ -74,6 +82,8 @@ export const register: Register = (on) => {
     if (nextState !== state) await setReviewGuard($, nextState)
     // A worker's first prompt is its task: it says whether this session is a coder worker.
     await update($, evidenceGuard, (guard) => evidenceAfterPrompt(guard, e.text))
+    // Each prompt of the person sets this turn's deploy go-ahead (or none).
+    await update($, deployGuard, () => approvalOf(e.text))
     return next(e)
   })
 
@@ -98,6 +108,7 @@ export const register: Register = (on) => {
     if (!e.agentId) activity.mainState = 'waiting'
     activity.asking.delete(loopKey(e.agentId))
     if (!e.agentId) {
+      await update($, deployGuard, () => NO_APPROVAL)
       const guardState = await read($, reviewGuard)
       const nextGuard = afterTurn(guardState, e.answer)
       if (nextGuard !== guardState) await setReviewGuard($, nextGuard)
@@ -122,6 +133,12 @@ export const register: Register = (on) => {
   }).catch(($, e, next) => (next.called ? next(e) : { decision: 'deny' as const, reason: 'super-agents: không kiểm tra được khoá review, tạm không cho chạy.' }))
 
   on('tool.call', async ($, e, next) => {
+    // Deploy guard: refused until the person's prompt of this turn names the environment (deploy-guard.ts).
+    const command = SHELLS.has(e.tool) ? String((e as { command?: unknown }).command ?? '') : ''
+    if (command) {
+      const reason = deployRefusal(await read($, deployGuard), command, targetsOf(await readTeamJson($)))
+      if (reason) return { deny: reason }
+    }
     const key = loopKey(e.agentId)
     activity.asking.delete(key)
     activity.lastTool.set(key, e.tool)
