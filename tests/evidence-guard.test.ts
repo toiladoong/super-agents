@@ -1,9 +1,12 @@
 import { expect, test } from 'claude-code/testing'
 
-import { EVIDENCE_DENY_REASON, NO_WORKER, afterCommand, afterEdit, afterPrompt, isCheckCommand, isSuccessReport, refusal, workerRole } from '../hooks/evidence-guard'
+import { EVIDENCE_DENY_REASON, NO_WORKER, REPORT_DENY_REASON, afterCommand, afterEdit, afterPrompt, isCheckCommand, isSuccessReport, refusal, workerRole } from '../hooks/evidence-guard'
 
 const TASK = 'You are working inside Orca, a multi-agent IDE. Your task ID is: task_7ee9 === TASK === Read E:/x/skills/dev/roles/coder.md and follow it.'
-const DONE = 'orca orchestration send --type worker_done --outcome succeeded --subject "done" --body "Changed a.ts"'
+const DIFF_STAT = 'git diff --stat: a.ts | 2 +-, 1 file changed, 1 insertion(+), 1 deletion(-)'
+// A report with no evidence, and one with the check run, its result and the diff stat.
+const BARE = 'orca orchestration send --type worker_done --outcome succeeded --subject "done" --body "Changed a.ts"'
+const DONE = `orca orchestration send --type worker_done --outcome succeeded --subject "done" --body "Changed a.ts. pnpm test: 12 pass, 0 fail. ${DIFF_STAT}"`
 
 test('reads the worker, the checks and the report', async () => {
   expect(workerRole(TASK)).toBe('coder')
@@ -13,36 +16,76 @@ test('reads the worker, the checks and the report', async () => {
   expect(isCheckCommand('pnpm --filter webApp test')).toBe(true)
   expect(isCheckCommand('npx tsc --noEmit -p webApp')).toBe(true)
   expect(isCheckCommand('./gradlew :core:testDebugUnitTest')).toBe(true)
+  expect(isCheckCommand('cd office && orca plugin test .')).toBe(true)
   expect(isCheckCommand('cat src/test/a.ts')).toBe(false)
   expect(isCheckCommand('git log --oneline')).toBe(false)
-  expect(isSuccessReport(DONE)).toBe(true)
+  expect(isSuccessReport(BARE)).toBe(true)
   expect(isSuccessReport('"C:\\orca\\resources\\bin\\orca.exe" orchestration send --type worker_done --body "x"')).toBe(true)
   expect(isSuccessReport('orca orchestration send --type worker_done --outcome failed --body "x"')).toBe(false)
   expect(isSuccessReport('orca orchestration send --type question --body "x"')).toBe(false)
 })
 
+test('orca coordination commands are not checks', async () => {
+  expect(isCheckCommand('orca orchestration check --from orca_session_id:1')).toBe(false)
+  expect(isCheckCommand('"C:\\orca\\resources\\bin\\orca.exe" orchestration check')).toBe(false)
+  expect(isCheckCommand('cd webApp && orca orchestration check')).toBe(false)
+  const edited = afterEdit(afterPrompt(NO_WORKER, TASK))
+  expect(refusal(afterCommand(edited, 'orca orchestration check --wait'), DONE)).toBe(EVIDENCE_DENY_REASON)
+})
+
 test('a coder that edited reports success only after a check, or with a reason, or as failed', async () => {
   const coder = afterPrompt(NO_WORKER, TASK)
-  expect(refusal(coder, DONE)).toBeNull() // nothing edited: nothing to check
+  expect(refusal(coder, BARE)).toBeNull() // nothing edited: nothing to check
   const edited = afterEdit(coder)
   expect(refusal(edited, DONE)).toBe(EVIDENCE_DENY_REASON)
-  expect(refusal(edited, `${DONE} --body "không có test: chỉ đổi chữ"`)).toBeNull()
-  expect(refusal(edited, DONE.replace('succeeded', 'failed'))).toBeNull()
+  expect(refusal(edited, `${BARE} --body "không có test: chỉ đổi chữ. ${DIFF_STAT}"`)).toBeNull()
+  expect(refusal(edited, BARE.replace('succeeded', 'failed'))).toBeNull()
   const checked = afterCommand(edited, 'pnpm test')
   expect(refusal(checked, DONE)).toBeNull()
   expect(refusal(afterEdit(checked), DONE)).toBe(EVIDENCE_DENY_REASON) // a later edit makes the check stale
-  expect(refusal(afterEdit(NO_WORKER), DONE)).toBeNull() // not a worker: left alone
+  expect(refusal(afterEdit(NO_WORKER), BARE)).toBeNull() // not a worker: left alone
   expect(afterPrompt(coder, 'Your task ID is: task_2 Read roles/reviewer.md')).toBe(coder) // the role is set once
 })
 
-test('in a coder worker the mod refuses the success report until a check ran', async ($, on) => {
+test('the success report carries the check that ran, its result and the diff stat', async () => {
+  const checked = afterCommand(afterEdit(afterPrompt(NO_WORKER, TASK)), 'pnpm test 2>&1 | tail -20')
+  expect(refusal(checked, BARE)).toBe(REPORT_DENY_REASON) // no command, no result, no diff stat
+  expect(refusal(checked, DONE.replace(DIFF_STAT, ''))).toBe(REPORT_DENY_REASON) // no diff stat
+  expect(refusal(checked, DONE.replace('pnpm test: 12 pass, 0 fail.', 'pnpm test ran.'))).toBe(REPORT_DENY_REASON) // no result
+  expect(refusal(checked, DONE.replace('pnpm test', 'pnpm lint'))).toBe(REPORT_DENY_REASON) // a check that did not run
+  expect(refusal(checked, DONE)).toBeNull()
+  expect(refusal(checked, DONE.replace('12 pass, 0 fail', 'exit code 0'))).toBeNull()
+  // "no test:" still needs the diff stat.
+  const edited = afterEdit(afterPrompt(NO_WORKER, TASK))
+  expect(refusal(edited, `${BARE} --body "no test: copy only"`)).toBe(REPORT_DENY_REASON)
+})
+
+test('a file written by a shell command counts as an edit', async () => {
+  const checked = afterCommand(afterEdit(afterPrompt(NO_WORKER, TASK)), 'pnpm test')
+  expect(refusal(afterCommand(checked, "sed -i 's/a/b/' src/a.ts"), DONE)).toBe(EVIDENCE_DENY_REASON)
+  expect(refusal(afterCommand(checked, 'echo x > src/a.ts'), DONE)).toBe(EVIDENCE_DENY_REASON)
+  expect(refusal(afterCommand(checked, "Set-Content -Path src/a.ts -Value 'x'"), DONE)).toBe(EVIDENCE_DENY_REASON)
+  // A shell edit by a coder that had not edited yet also needs a check.
+  expect(refusal(afterCommand(afterPrompt(NO_WORKER, TASK), 'echo x >> src/a.ts'), DONE)).toBe(EVIDENCE_DENY_REASON)
+  // Not writes: output thrown away, a check logging to a file, an edit followed by its check.
+  expect(refusal(afterCommand(checked, 'ls src 2>/dev/null'), DONE)).toBeNull()
+  expect(refusal(afterCommand(checked, 'pnpm test > out.log 2>&1'), DONE)).toBeNull()
+  expect(refusal(afterCommand(checked, "sed -i 's/a/b/' src/a.ts && pnpm test"), DONE)).toBeNull()
+})
+
+test('in a coder worker the mod refuses the success report until a check ran, in Bash and PowerShell', async ($, on) => {
   // The engine beneath the plugin: prompts pass, every tool call runs fine.
   on('prompt.submit', async ($, e) => e as never)
   on('tool.call', async () => ({ result: 'ok' }) as never)
   const bash = (command: string) => $.tool.call({ tool: 'Bash', command } as never) as Promise<{ deny?: string }>
+  const powershell = (command: string) => $.tool.call({ tool: 'PowerShell', command } as never) as Promise<{ deny?: string }>
   await $.prompt.submit({ text: TASK } as never)
   await $.tool.call({ tool: 'Edit', file_path: 'a.ts', old_string: 'a', new_string: 'b' } as never)
   expect((await bash(DONE)).deny).toBe(EVIDENCE_DENY_REASON)
-  await bash('pnpm test')
-  expect((await bash(DONE)).deny).toBeUndefined()
+  expect((await powershell(DONE)).deny).toBe(EVIDENCE_DENY_REASON)
+  await powershell('pnpm test')
+  expect((await powershell(BARE)).deny).toBe(REPORT_DENY_REASON)
+  expect((await powershell(DONE)).deny).toBeUndefined()
+  await powershell("Set-Content -Path a.ts -Value 'c'")
+  expect((await bash(DONE)).deny).toBe(EVIDENCE_DENY_REASON)
 })

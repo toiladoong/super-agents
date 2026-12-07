@@ -63,7 +63,7 @@ graph is a lead, always confirmed by reading the code. Without graphify everythi
 
 ## Rules enforced by hooks
 - **Review lock** (`review here`, `audit here`, `debug here`): no file edits until you answer "fix …".
-- **Evidence before done:** a Claude coder worker that edited files and ran no build / lint / test after its last edit has its `worker_done --outcome succeeded` refused, with a note to run the checks and paste the results. It goes through once a check ran, with `--outcome failed`, or when the report says "no test: …". Workers that are not Claude (Codex, Cursor…) do not load the plugin, so they are not held to it.
+- **Evidence before done:** a Claude coder worker that edited files (with an edit tool or a shell command that writes a file, such as `sed -i`, `>`, `Set-Content`) and ran no build / lint / test after its last edit has its `worker_done --outcome succeeded` (through Bash or PowerShell) refused, with a note to run the checks and paste the results. `orca` commands (e.g. `orca orchestration check`) are not checks, except `orca plugin test | validate`. The report must quote the check command that ran, its result (pass / fail counts or exit code) and the `git diff --stat` summary line ("N files changed"). It goes through with all of that, with `--outcome failed`, or when the report says "no test: …" and gives the `git diff --stat`. Workers that are not Claude (Codex, Cursor…) do not load the plugin, so they are not held to it.
 
 ## Learning from mistakes
 Reviewers and testers note a "lesson" when they meet a *kind* of mistake that one line of repo rule would prevent (not a

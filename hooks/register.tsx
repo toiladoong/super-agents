@@ -155,15 +155,18 @@ export const register: Register = (on) => {
   })
 
   // A coder worker reports success only with a check run since its last edit; a check that ran counts as evidence.
-  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
-    const reason = refusal(await read($, evidenceGuard), e.command)
-    if (reason) return { deny: reason }
-    const ran = await next(e)
-    if (ran.deny === undefined) await update($, evidenceGuard, (guard) => afterCommand(guard, e.command))
-    return ran
-  })
-    // A failure of this guard must not block every shell command of the worker: let the call through.
-    .catch(($, e, next) => next(e))
+  for (const tool of ['Bash', 'PowerShell'] as const) {
+    on('tool.call', { tool }, async ($, e, next) => {
+      const command = String((e as { command?: unknown }).command ?? '')
+      const reason = refusal(await read($, evidenceGuard), command)
+      if (reason) return { deny: reason }
+      const ran = await next(e)
+      if (ran.deny === undefined) await update($, evidenceGuard, (guard) => afterCommand(guard, command))
+      return ran
+    })
+      // A failure of this guard must not block every shell command of the worker: let the call through.
+      .catch(($, e, next) => next(e))
+  }
 
   // Closing must never be blocked by this hook failing.
   on('ui.close', { id: PANE }, async ($, e, next) => {
