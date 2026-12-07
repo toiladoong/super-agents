@@ -169,7 +169,7 @@
         <li>Giơ tay, bong bóng "!" đỏ: <b>cần bạn</b> (agent đang hỏi duyệt hoặc chờ trả lời)</li>
         <li>Bong bóng "…" và cốc cà phê: <b>đang chờ</b></li>
         <li>Dấu "✓", ngả ghế: <b>xong</b>, rời bàn sau 10 phút</li>
-        <li>Áo theo vai, chữ trên ngực: <b>O</b> tím orchestrator · <b>RS</b> xanh dương researcher · <b>P</b> xanh ngọc planner · <b>C</b> xanh lá coder · <b>RV</b> cam reviewer · <b>S</b> vàng skeptic · <b>T</b> hồng tester · áo xám không chữ: chưa rõ vai</li>
+        <li>Áo theo vai, chữ trên ngực: <b>O</b> tím orchestrator · <b>RS</b> xanh dương researcher · <b>P</b> xanh ngọc planner · <b>C</b> xanh lá coder · <b>RV</b> cam reviewer · <b>S</b> vàng skeptic · <b>T</b> hồng tester · <b>D</b> nâu designer · áo xám không chữ: chưa rõ vai</li>
         <li>Màu tóc theo AI: cam Claude · đen Codex · xanh Antigravity · tím Cursor · nâu OpenCode</li>
         <li>Rê chuột lên bàn: tên, AI, vai, trạng thái, thời gian</li>
         <li>Bấm vào bàn: thẻ câu trả lời cuối của agent, sao chép, và <b>🔊 Đọc</b> thành tiếng nếu đã cài VieNeu-TTS (tuỳ chọn, qua <code>/super-agents:setup</code>; chọn giọng trong <b>⚙ Team</b>)</li>
@@ -179,13 +179,14 @@
         <li>Hiện agent của mọi workspace trong Orca, tên bàn là tên phiên (như ở sidebar Orca); cập nhật mỗi 3 giây.</li>
         <li>Vai đọc từ tên tab <code>&lt;vai&gt; · &lt;phần việc&gt;</code> (lệnh <code>/super-agents:dev</code> tự đặt cho worker); orchestrator là tab có worker báo về.</li>
         <li><b>⚙ Team</b>: mở <code>.agents/team.json</code> (repo chưa có thì tạo từ bản mặc định) để chọn AI / model cho từng vai, ngôn ngữ trả lời và luật riêng của repo.</li>
-        <li><code>/super-agents:dev &lt;ticket&gt;</code> chạy cả nhóm: (research) → kế hoạch → <b>bạn duyệt</b> → code → review → test → nghiệm thu → <b>bạn duyệt</b></li>
+        <li><code>/super-agents:dev &lt;ticket&gt;</code> chạy cả nhóm: (research) → (thiết kế) → kế hoạch → <b>bạn duyệt</b> → code → review → test → soát thiết kế → nghiệm thu → <b>bạn duyệt</b></li>
         <li><code>/super-agents:dev plan &lt;ticket&gt;</code> chỉ lập kế hoạch rồi dừng, lưu <code>.agents/plans/&lt;ticket&gt;.md</code>; chạy <code>/super-agents:dev &lt;ticket&gt;</code> sau để làm theo (thêm <code>here</code> để lập ngay trong tab)</li>
         <li><code>/super-agents:review [ticket] [nhánh]</code> chỉ review code đã viết; ticket làm tiêu chí nghiệm thu, không ghi nhánh = thay đổi chưa commit</li>
         <li><code>/super-agents:review here [ticket]</code> review gọn trong tab đang mở, không mở tab / worker mới; hỏi bạn chọn lỗi trước khi sửa</li>
         <li><b>Test trên môi trường đã triển khai:</b> khai báo domain trong <b>⚙ Team</b> → <b>Môi trường test (env)</b> (develop / staging / production), tài khoản test ghi ở phần luật; rồi thêm <code>env &lt;tên&gt;</code> vào lệnh, vd <code>/super-agents:review &lt;ticket&gt; env develop</code>. Tester mở domain đó thay vì chạy local, kiểm tra bản đã deploy có thay đổi chưa, chỉ dùng tài khoản test; production chỉ xem</li>
         <li><code>/super-agents:audit [here] [thư mục]</code> rà cả repo (hoặc thư mục) tìm lỗi, chỗ chậm, code thừa (dùng ponytail-audit); báo bảng đánh số, không sửa gì</li>
         <li><code>/super-agents:research [here] idea &lt;ý tưởng&gt;</code> thu thập bằng chứng (nhu cầu, chi phí, phương án khác, có phản biện) rồi kết luận có nên theo đuổi; bỏ <code>idea</code> để hỏi một câu thường</li>
+        <li><code>/super-agents:design [here] system | &lt;ticket&gt;</code> dựng design system từ code, hoặc thiết kế ticket chưa có thiết kế (màn, trạng thái, focus; Figma hoặc HTML mockup) rồi dừng cho bạn duyệt</li>
         <li><code>/super-agents:debug [here] &lt;lỗi&gt;</code> tìm nguyên nhân gốc (tái hiện, giả thuyết, bằng chứng) rồi mới sửa, test trước</li>
         <li><code>/super-agents:dev status</code> xem worker nào đang làm / rảnh</li>
         <li><code>/super-agents:setup</code> cài nốt phần máy này còn thiếu: panel này, skill orchestration, bản cho Codex; tuỳ chọn graphify, giọng đọc VieNeu-TTS</li>
@@ -197,7 +198,7 @@
         <li>Hand raised, red "!" bubble: <b>needs you</b> (the agent is asking for approval or an answer)</li>
         <li>"…" bubble and a coffee cup: <b>waiting</b></li>
         <li>"✓", leaning back: <b>done</b>, leaves the desk after 10 minutes</li>
-        <li>Shirt by role, letter on the chest: <b>O</b> purple orchestrator · <b>RS</b> blue researcher · <b>P</b> teal planner · <b>C</b> green coder · <b>RV</b> orange reviewer · <b>S</b> yellow skeptic · <b>T</b> pink tester · grey with no letter: role unknown</li>
+        <li>Shirt by role, letter on the chest: <b>O</b> purple orchestrator · <b>RS</b> blue researcher · <b>P</b> teal planner · <b>C</b> green coder · <b>RV</b> orange reviewer · <b>S</b> yellow skeptic · <b>T</b> pink tester · <b>D</b> brown designer · grey with no letter: role unknown</li>
         <li>Hair by AI: orange Claude · black Codex · blue Antigravity · purple Cursor · brown OpenCode</li>
         <li>Hover a desk: name, AI, role, state, time</li>
         <li>Click a desk: a card with the agent's last reply, Copy, and <b>🔊 Read</b> aloud when VieNeu-TTS is installed (optional, via <code>/super-agents:setup</code>; pick the voice in <b>⚙ Team</b>)</li>
@@ -207,13 +208,14 @@
         <li>Shows the agents of every Orca workspace; a desk is named after its session (as in Orca's sidebar); updated every 3 seconds.</li>
         <li>The role is read from the tab name <code>&lt;role&gt; · &lt;part&gt;</code> (set by <code>/super-agents:dev</code> for workers); the orchestrator is the tab its workers report to.</li>
         <li><b>⚙ Team</b>: opens <code>.agents/team.json</code> (created from the defaults when the repo has none) to pick the AI / model of each role, the reply language and the repo's rules.</li>
-        <li><code>/super-agents:dev &lt;ticket&gt;</code> runs the whole team: (research) → plan → <b>you approve</b> → code → review → test → acceptance → <b>you approve</b></li>
+        <li><code>/super-agents:dev &lt;ticket&gt;</code> runs the whole team: (research) → (design) → plan → <b>you approve</b> → code → review → test → design check → acceptance → <b>you approve</b></li>
         <li><code>/super-agents:dev plan &lt;ticket&gt;</code> only plans and stops, saving <code>.agents/plans/&lt;ticket&gt;.md</code>; run <code>/super-agents:dev &lt;ticket&gt;</code> later to follow it (add <code>here</code> to plan right in the tab)</li>
         <li><code>/super-agents:review [ticket] [branch]</code> only reviews written code; the ticket gives the acceptance criteria, no branch = uncommitted changes</li>
         <li><code>/super-agents:review here [ticket]</code> reviews right in the open tab, no new tab / worker; asks you which findings to fix first</li>
         <li><b>Test on a deployed environment:</b> set the domains in <b>⚙ Team</b> → <b>Test environments (env)</b> (develop / staging / production), test accounts in the rules; then add <code>env &lt;name&gt;</code> to the command, e.g. <code>/super-agents:review &lt;ticket&gt; env develop</code>. The tester opens that domain instead of a local build, checks the deployed build has the change, uses test accounts only; production is look-only</li>
         <li><code>/super-agents:audit [here] [folder]</code> audits the whole repo (or folders) for bugs, slow paths, dead code (with ponytail-audit); a numbered report, fixes nothing</li>
         <li><code>/super-agents:research [here] idea &lt;idea&gt;</code> gathers evidence (need, cost, alternatives, challenged by a skeptic) and says whether it is worth pursuing; without <code>idea</code>, answers a question</li>
+        <li><code>/super-agents:design [here] system | &lt;ticket&gt;</code> builds the design system out of the code, or designs a ticket that has none (screens, states, focus; Figma or an HTML mockup), then stops for your approval</li>
         <li><code>/super-agents:debug [here] &lt;bug&gt;</code> finds the root cause (reproduce, hypotheses, evidence) before a test-first fix</li>
         <li><code>/super-agents:dev status</code> shows which workers are busy / free</li>
         <li><code>/super-agents:setup</code> installs what this machine still lacks: this panel, the orchestration skill, the Codex plugin; optionally graphify and the VieNeu-TTS voice</li>

@@ -41,7 +41,8 @@ are **suggestion** (gợi ý).
    (another platform's code for the same flow), open each and compare what the user sees: texts and their fallbacks,
    what is shown or cleared when a state ends, what can be dismissed, the order of steps. Report a table
    `source file · what differs`; a ported part whose sources you did not open is reported as "not compared with the
-   source", never as matching. For a changed component, also grep 1–2 similar ones in this repo (another carousel,
+   source", never as matching. An approved design in the spec (Figma, the design file) is a source too: compare the
+   screens, states and texts the code builds with it. For a changed component, also grep 1–2 similar ones in this repo (another carousel,
    dialog, form) and check how they handle the same case (looping, close, error); a difference with no reason is a finding.
    **Quote before you clear:** before calling anything "same as the source", "same as elsewhere" or "fine", paste both
    snippets word for word and the concrete value at the moment that matters (e.g. the dialog's content while it

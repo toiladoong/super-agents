@@ -11,6 +11,7 @@ test('role: leading word of the description, or anywhere in the agent type', asy
   expect(roleOf('planner · SG-30189')).toBe('planner')
   expect(roleOf('SG-30189 review UI')).toBe('agent')
   expect(roleOf('Check the header', 'web-tester')).toBe('tester')
+  expect(roleOf('designer · SG-30189')).toBe('designer')
 })
 
 test('desks: main loop first, subagents by status, asking loops blocked, long-done ones gone', async () => {

@@ -12,6 +12,10 @@
       "agent": "claude",
       "model": "sonnet"
     },
+    "designer": {
+      "agent": "claude",
+      "model": "sonnet"
+    },
     "planner": {
       "agent": "claude",
       "model": "sonnet"

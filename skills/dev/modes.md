@@ -57,6 +57,21 @@ step 1; `đã làm` / `done` → that plan was carried out already: ask whether 
 anew → first rename the old file with the date before `.md` (`SG-1.md` → `SG-1.2026-12-01.md`, then `-2`, `-3`
 when that name is taken; it keeps that run's rulings), then the planner writes a new one.
 
+## Design only: `/dev design [here] system | <ticket>`
+Only the designer works (`roles/designer.md`), then **stop**: no planner, coder, reviewer or tester; no code edited.
+- **`system`:** one designer worker (`--worktree current`, task title `designer · design system`, effort high) draws the
+  design system out of the code, per "design system" in its role. `design.system` already set → ask the user first
+  whether to rebuild it or check the existing one against the code (same role, report the drift only). Show the user
+  `.agents/design/system.md`; once approved set its status `đã duyệt` / `approved` and offer to write
+  `"design": { "system": ".agents/design/system.md" }` into team.json. Not committed until the user says so.
+- **`<ticket>`:** read the ticket (the "Ticket" section in `SKILL.md`), then one designer worker designs it per
+  "design" in its role, into the design file (step 0.5 in `SKILL.md`; Figma frames when `design.figma` is set). The ticket already has
+  a design → say so and stop, unless the user asks for the missing states. Ask the user to approve; changes → back to
+  the designer (`send`). Tell the user: `/dev plan <ticket>` or `/dev <ticket>` uses this design (step 0.5 is skipped
+  because it now exists).
+- `here`: no orchestrator tab, a `designer · <name>` subagent (`subagent_type` `general-purpose`: it writes files, a
+  repo's read-only designer agent cannot; the designer's Claude model from team.json) does it.
+
 ## Code already written: `/dev review <ticket> [branch]`
 Skip the Code step, start from Review on the written code.
 - **Where it runs:** no `branch` → the uncommitted changes in the current checkout, every worker uses
@@ -70,7 +85,8 @@ Skip the Code step, start from Review on the written code.
 - **Review → fix:** reviewer as in step 3. Blocking issues → one `coder` worker fixes on **that worktree**; if it is
   `current`, tell the user not to edit by hand at the same time. After the fix, review again.
 - **Test, acceptance:** as in steps 4, 5. For code in `current`, a dev server already running from this checkout can be
-  used as is.
+  used as is. A UI change → the design check of step 4 too: the reviewer's "needs a human check" items about looks go
+  to the designer with the tester's screenshots; animation and feel on a real device stay with the user.
 - **Post to the MR** (also in one tab): only when the user asks (e.g. "đăng lên MR" / "post to the MR"), after the
   review. One summary note with the findings table (and Coverage) on the branch's MR: `glab mr note <MR id or branch>
   --message "<note>"`. No `glab` or not logged in → give the note text to paste. Never post on your own: a note is
@@ -148,7 +164,7 @@ Do not open an orchestrator tab, create no Orca workers: **the running tab is th
 **Claude Code subagents** (Agent tool) right in the tab, results come back to the tab. Claude only (ignore non-Claude
 `agent` / `model` in `team.json`; its `language` still applies; pass a Claude model via the Agent tool's `model`
 parameter if any, and the level from the "Effort" section via its `effort` parameter). Each subagent's `description` starts with its role, as the `/office` pane reads it:
-`planner · <name>`, `reviewer · <part>`, `skeptic · <name>`, `coder · <fix>`, `tester · <name>`.
+`planner · <name>`, `designer · <name>`, `reviewer · <part>`, `skeptic · <name>`, `coder · <fix>`, `tester · <name>`.
 - **Spec:** as in "Code already written" (the range, the source files), but **do not stop for approval**: the review only reads, and the gate
   that matters is "Confirm before fixing" below; put the scope, the acceptance criteria and the review depth ("Review depth" in `SKILL.md`) at the top of the
   report, so the user can ask for `deep` again.
@@ -174,7 +190,8 @@ parameter if any, and the level from the "Effort" section via its `effort` param
   reproducing test); then one subagent re-reviews, only checking whether the issues are closed. Stop when there is no
   more progress.
 - **Test:** a tester subagent (the repo's tester agent if any, e.g. `web-tester`) or the tab tests itself per
-  `roles/tester.md`, the reviewer's "needs a human check" criteria included.
+  `roles/tester.md`, the reviewer's "needs a human check" criteria included. A UI change → then a designer subagent
+  (the repo's designer agent if `notes` points to one) does the design check on the tester's screenshots.
 - **Acceptance:** summarize as in step 5, lessons included (the "Lessons" section). Do not commit until the user says
   so. The acceptance reply (review finished:
   no remaining issues the user chose to fix, or the user chose not to fix) **ends with exactly one line**:

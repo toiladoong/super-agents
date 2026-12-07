@@ -22,6 +22,7 @@ const SHIRT: Record<string, string> = {
   reviewer: '#ff9f3c',
   skeptic: '#ffd23c',
   tester: '#ff5c7a',
+  designer: '#a0714f',
   agent: DEFAULT_SHIRT
 }
 const HAIR: Record<string, string> = {
@@ -34,7 +35,7 @@ const HAIR: Record<string, string> = {
 const SCREEN: Record<OfficeState, string> = { working: '#1d3b52', blocked: '#4a1f24', waiting: '#2a2d36', done: '#121316' }
 const SKIN = '#f1c27d'
 // A 3x5 pixel letter or two on the shirt per role (researcher and reviewer both start with R: RS and RV).
-const ROLE_LETTER: Record<string, string> = { orchestrator: 'O', researcher: 'RS', planner: 'P', coder: 'C', reviewer: 'RV', skeptic: 'S', tester: 'T' }
+const ROLE_LETTER: Record<string, string> = { orchestrator: 'O', researcher: 'RS', planner: 'P', coder: 'C', reviewer: 'RV', skeptic: 'S', tester: 'T', designer: 'D' }
 const GLYPHS: Record<string, readonly string[]> = {
   O: ['111', '101', '101', '101', '111'],
   R: ['110', '101', '110', '101', '101'],
@@ -42,7 +43,8 @@ const GLYPHS: Record<string, readonly string[]> = {
   C: ['111', '100', '100', '100', '111'],
   V: ['101', '101', '101', '101', '010'],
   S: ['111', '100', '111', '001', '111'],
-  T: ['111', '010', '010', '010', '010']
+  T: ['111', '010', '010', '010', '010'],
+  D: ['110', '101', '101', '101', '110']
 }
 
 // The role's letters on a shirt whose left edge is `x`, 4 pixels apart and centered on its 10 pixels.

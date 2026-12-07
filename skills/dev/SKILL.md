@@ -1,8 +1,8 @@
 ---
 name: dev
-description: Run a ticket / feature with a team of Orca workers — the orchestrator coordinates (research) → planner → coder → review → test; /dev plan only makes the plan (saved to .agents/plans/<ticket>.md) then stops; /dev review for code already written; /dev research only investigates, or with idea weighs whether an idea is worth pursuing (evidence for / against, verdict, cheapest next step); /dev debug finds a bug's root cause (reproduce, hypotheses, evidence) before a test-first fix; /dev audit checks the quality of the whole repo or some folders (with ponytail-audit) and reports, fixing nothing; /dev status shows which workers are busy / idle. Roles and AIs come from the repo's .agents/team.json (default Claude). Use when the user calls /dev, or asks to split work across several agents / Orca workers.
+description: Run a ticket / feature with a team of Orca workers — the orchestrator coordinates (research) → (design) → planner → coder → review → test (→ design check); /dev design builds a design system or a ticket's design then stops; /dev plan only makes the plan (saved to .agents/plans/<ticket>.md) then stops; /dev review for code already written; /dev research only investigates, or with idea weighs whether an idea is worth pursuing (evidence for / against, verdict, cheapest next step); /dev debug finds a bug's root cause (reproduce, hypotheses, evidence) before a test-first fix; /dev audit checks the quality of the whole repo or some folders (with ponytail-audit) and reports, fixing nothing; /dev status shows which workers are busy / idle. Roles and AIs come from the repo's .agents/team.json (default Claude). Use when the user calls /dev, or asks to split work across several agents / Orca workers.
 ---
-# /dev <ticket or description> [--research] [env <name|url>]  ·  /dev plan [here] <ticket>  ·  /dev research [here] [idea] <question or idea>  ·  /dev review [here] <ticket> [branch] [env <name|url>]  ·  /dev audit [here] [path …]  ·  /dev debug [here] <bug>  ·  /dev status
+# /dev <ticket or description> [--research] [no-design] [env <name|url>]  ·  /dev plan [here] <ticket>  ·  /dev design [here] system | <ticket>  ·  /dev research [here] [idea] <question or idea>  ·  /dev review [here] <ticket> [branch] [env <name|url>]  ·  /dev audit [here] [path …]  ·  /dev debug [here] <bug>  ·  /dev status
 
 `SKILL_DIR` = absolute path of the folder holding this file. Default roles are in `SKILL_DIR/roles/`, secondary modes
 in `SKILL_DIR/modes.md`.
@@ -21,6 +21,8 @@ in `SKILL_DIR/modes.md`.
   otherwise open an orchestrator tab as below.
 - **`audit`** → the "Audit the repo" section in `modes.md`; with `here` you run it in this tab with subagents,
   otherwise open an orchestrator tab as below.
+- **`design`** → the "Design only" section in `modes.md`; with `here` you run it in this tab with a designer subagent,
+  otherwise open an orchestrator tab as below.
 - **Otherwise** (the user types `/dev` in a normal session) → open an orchestrator tab then stop, do not run the flow
   yourself:
 
@@ -32,7 +34,7 @@ in `SKILL_DIR/modes.md`.
 
   `--effort` only with an `orchestrator.model` and when team.json's `effort` is not `off`.
   The arguments as `/dev` gets them: what the user typed after `/dev`; from a shortcut skill, its mode first —
-  `/review SG-1` → `review SG-1`, `/audit webApp/` → `audit webApp/`, `/research idea X` → `research idea X`, `/debug X` → `debug X`. Without the mode word the orchestrator would take
+  `/review SG-1` → `review SG-1`, `/audit webApp/` → `audit webApp/`, `/research idea X` → `research idea X`, `/debug X` → `debug X`, `/design system` → `design system`. Without the mode word the orchestrator would take
   `SG-1` / `webApp/` for a new ticket and start coding.
 
   Tell the user: discussion, spec approval and acceptance happen in the orchestrator tab. If the user says "be the
@@ -44,7 +46,7 @@ The orchestrator uses Orca mechanics (worker-start, send, when woken up...) per 
 ## Config
 Read `.agents/team.json` at the repo root; if missing, use `SKILL_DIR/team.default.json`.
 - `roles.<role>`: `agent` (Orca id: claude, codex, antigravity, cursor, opencode...), `model` (optional), `effort`
-  (optional, a fixed level; see "Effort"), `role` (role prompt file, path from the repo root). Roles: `orchestrator`, `researcher`, `planner`, `coder`, `reviewer`, `tester`.
+  (optional, a fixed level; see "Effort"), `role` (role prompt file, path from the repo root). Roles: `orchestrator`, `researcher`, `designer`, `planner`, `coder`, `reviewer`, `tester`.
   Role missing from the file → `agent: claude`, no `--model`. Role missing `role` → `SKILL_DIR/roles/<role>.md`.
 - `notes`: the repo's own rules (shared folders, resources only the tester uses, skills to read...). The orchestrator
   reads and applies them when splitting work, copying the relevant part into each worker's spec.
@@ -57,6 +59,10 @@ Read `.agents/team.json` at the repo root; if missing, use `SKILL_DIR/team.defau
   `{ "develop": "https://develop.example.com", "staging": "https://staging.example.com", "production": "https://example.com" }`. `env <name>` picks one, `env <url>`
   gives a URL directly; a name with an empty URL is not set up yet → ask the user for it (`env` counts only when followed by such a name or an `http(s)://` URL, else it is part of the
   ticket text; the old `--env` works too). Accounts and limits for each environment go in `notes`.
+- `design` (optional): `{ "system": "<path or Figma link>", "figma": "<Figma file link>" }`. `system` is the repo's
+  design system (tokens / docs file, or a Figma library); empty → the designer looks for one in the repo and, once
+  found or built (`/dev design system`), the orchestrator offers to write its path here. `figma` is where the designer
+  may draw a ticket's design (with a Figma connector); empty → an HTML mockup.
 - `effort`: `auto` (default: the orchestrator picks each role's level per ticket) or `off` (pass none).
 - `language`: `vi` (default) or `en` — the language every reply to the user, every spec / plan file and every message
   to workers uses. Instructions here are in English; replies follow `language`.
@@ -81,7 +87,7 @@ reuse it. Uncommitted changes are not in a new worktree: related ones → tell t
 e.g. `--task-title "reviewer · SG-30189 UI"`, `"skeptic · SG-30189"`, `"coder · SG-30189 api"` — every task, also the next
 round given to a reused worker (`worker-start --terminal …`): `"tester · SG-30192 round 13"`, not `"Round 13: …"`. The orchestrator names
 its own tab first thing, before the spec: `orca chat rename --name "orchestrator · <name>"` (in a terminal tab:
-`orca terminal rename --title "orchestrator · <name>"`). Roles and their titles: `researcher`, `planner`, `coder`, `reviewer`,
+`orca terminal rename --title "orchestrator · <name>"`). Roles and their titles: `researcher`, `designer`, `planner`, `coder`, `reviewer`,
 `skeptic` (a reviewer worker refuting issues), `tester` — never "review" / "fix" / the ticket key in front.
 
 ## Ticket
@@ -100,6 +106,15 @@ The ticket argument is a key (e.g. `SG-30200`), a link (Jira, Figma…) or a tex
 0. **Research** (optional): the user adds `--research`, or the ticket has unclear points. Split into independent
    questions, one `researcher` worker per question on `--worktree current` (read-only), in parallel. Merge the answers
    into the spec; present "Options" for the user to choose if any.
+0.5. **Design** (a **UI ticket**: it adds or changes screens, dialogs or what the user sees / does; `no-design` in the
+   command skips the designer for the whole run; a small, low-risk ticket, the Effort table's first row, skips this
+   step and UX, only the design check runs): the ticket has no design (no Figma link or images for its screens,
+   no design file yet) → **one `designer` worker** designs it first (`roles/designer.md`, "design", `--worktree
+   current`, task title `designer · <name>`), given the ticket's content, `design.system` / `design.figma` and the
+   design file's path. The **design file** is the plan file with `.design.html` for `.md`
+   (`.agents/plans/SG-1.design.html`); where `notes` give each plan its own folder (`…/plan.md`), `design.html` in that
+   folder. No design system found → it designs on what the code has, and the summary suggests
+   `/dev design system`. The planner then plans from that design; the user approves both together in step 1.
 1. **Spec** (the plan file is `.agents/plans/<name>.md`, or where the repo's `notes` put plans; when it already exists,
    use it, see the "Plan only" section in `modes.md`):
    - The orchestrator reads the ticket itself (the "Ticket" section: cannot be read → stop) and notes the run's base
@@ -109,12 +124,15 @@ The ticket argument is a key (e.g. `SG-30200`), a link (Jira, Figma…) or a tex
      key), the research answers, the relevant `notes`, the code-graph path and the plan file's path. The plan: work
      parts, files expected to change (and the source files of a ported part), acceptance criteria, the **run plan** (the "Dependencies" section below) with
      merge-conflict risks, and the **effort** per role (the "Effort" section).
+   - **UX** (a UI ticket): after the planner, the designer (the same worker when step 0.5 ran, else a new one) adds the
+     plan's "UI / UX" section and its `(UX)` acceptance criteria, per "UX" in `roles/designer.md`.
    - The orchestrator **checks the plan** against the ticket: every requirement covered, the files exist, parts touching
      the same files are not parallel, each acceptance criterion testable. Gaps → back to the planner (`send`, at most 2
      rounds; it edits the file in place). Small fixes and rulings go in **after** the planner's last round, so a rewrite
      cannot drop them.
    - **Ask the user to approve** before moving to step 2 (this also approves the local commits in step 2 if the plan has
-     sequential parts); then set the status to `đã duyệt` / `approved`.
+     sequential parts, and the step 0.5 design: its link / design file goes with the plan); then set the status to
+     `đã duyệt` / `approved`. A change to the design sends the plan back to the planner for the parts it touches.
 2. **Code**: per the run plan. One `coder` worker per part, one worktree each:
    `--worktree new-child --name <ticket>-<part> --base-branch <base>` (see "Base branch"). The coder's
    spec names the base; a coder who finds its worktree on another branch (the ticket's folders missing) stops and says
@@ -135,6 +153,10 @@ The ticket argument is a key (e.g. `SG-30200`), a link (Jira, Figma…) or a tex
    build, per "Real environment" in the tester role; the spec names the environment and the commit it must run. Code
    not deployed there yet (the usual case in a full `/dev` run) → test locally first, then ask the user whether to
    test the environment once it is deployed.
+   **Design check** (a UI ticket, after the tester's PASS): the designer, per "design check" in `roles/designer.md`, with
+   the tester's screenshots, the approved design / Figma / source files and `design.system`; the tester takes the
+   screens and states it asks for. Its blocking findings go through the skeptic and the coder like the review's; after
+   the fix, the tester re-shoots those screens and the designer re-checks only those findings (closed / not_closed).
 5. **Acceptance**: summarize for the user (changes, review, test table, the rulings made on the way). With ponytail:
    `/ponytail:ponytail-debt` on each worktree, put the `shortcut:` items in the summary. **Ask the user to approve**,
    offering for each branch: **merge** into its base, **open a PR** (when the repo has a remote and `gh` / `glab`
@@ -159,12 +181,14 @@ it (at approval, or in the command).
   - **Risk:** auth, payments, user data, migrations, code shared per `notes`, concurrency, a bug with no known cause.
 - **Levels (Claude names):**
 
-  | Ticket | planner | coder | reviewer / skeptic | researcher | tester | review depth |
-  |---|---|---|---|---|---|---|
-  | Small, low risk (copy, style, 1–2 files) | low | medium | low | – | low | quick |
-  | Medium | medium | high | medium | medium | medium | standard |
-  | Large or risky | high | high | high | high | medium | deep |
-  | Debug / audit / idea research | – | high | high | high | medium | deep |
+  | Ticket | planner | coder | reviewer / skeptic | researcher | designer | tester | review depth |
+  |---|---|---|---|---|---|---|---|
+  | Small, low risk (copy, style, 1–2 files) | low | medium | low | – | low | low | quick |
+  | Medium | medium | high | medium | medium | medium | medium | standard |
+  | Large or risky | high | high | high | high | high | medium | deep |
+  | Debug / audit / idea research | – | high | high | high | – | medium | deep |
+
+  A design system (`/dev design system`) → designer high.
 
   The planner's level comes from the orchestrator's first read of the ticket, before the plan exists.
 - **Review depth** (`quick` / `standard` / `deep`, what the reviewer does; see `roles/reviewer.md`): from the same
@@ -212,7 +236,7 @@ below falls back to grep and reading. `"codeGraph": false` in `.agents/team.json
 ## Lessons (step 5)
 Mistakes that repeat become repo rules, so the next run does not make them. At acceptance (and at the end of a `here`
 run, an audit or a debug):
-1. Gather the reviewers' / testers' "Lesson" lines and the blocking findings that were a kind of mistake, not a slip.
+1. Gather the reviewers' / testers' / designer's "Lesson" lines and the blocking findings that were a kind of mistake, not a slip.
 2. Drop a lesson an existing rule already covers (grep its target file); the rule being missed is worth saying, not
    adding twice.
 3. Look it up in `.agents/lessons.md` (the repo's log of lessons offered): seen before → say how many times.
@@ -238,7 +262,7 @@ with the reason for each sequential point.
 
 ## Adversarial review (step 3)
 - **An independent review:** the reviewer's spec gives the scope (worktree / diff, the plan's acceptance criteria, the
-  source files of a ported part) and the repo's rules from `notes` and `reviewRules`, never the bugs you suspect or which inputs to try: a reviewer handed a hypothesis
+  source files of a ported part, the approved design) and the repo's rules from `notes` and `reviewRules`, never the bugs you suspect or which inputs to try: a reviewer handed a hypothesis
   tends to confirm it and stop looking. Your own doubts go to the skeptic round, or into the summary if the reviewer
   missed them.
 - The reviewer reports only 2 levels: **blocking** (bugs, proven or marked "needs verification" for the skeptic: wrong logic, security, data loss, broken API /

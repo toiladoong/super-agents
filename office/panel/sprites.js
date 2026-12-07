@@ -13,13 +13,14 @@
     reviewer: '#ff9f3c',
     skeptic: '#ffd23c',
     tester: '#ff5c7a',
+    designer: '#a0714f',
     agent: '#8a8f98'
   }
   const HAIR = { claude: '#c96442', codex: '#2b2b2b', antigravity: '#4285f4', cursor: '#4b4bd8', opencode: '#7a5230' }
   const SCREEN = { working: '#1d3b52', blocked: '#4a1f24', waiting: '#2a2d36', done: '#121316' }
   const SKIN = '#f1c27d'
   // A 3x5 pixel letter or two on the shirt per role (researcher and reviewer both start with R: RS and RV).
-  const ROLE_LETTER = { orchestrator: 'O', researcher: 'RS', planner: 'P', coder: 'C', reviewer: 'RV', skeptic: 'S', tester: 'T' }
+  const ROLE_LETTER = { orchestrator: 'O', researcher: 'RS', planner: 'P', coder: 'C', reviewer: 'RV', skeptic: 'S', tester: 'T', designer: 'D' }
   const GLYPHS = {
     O: ['111', '101', '101', '101', '111'],
     R: ['110', '101', '110', '101', '101'],
@@ -27,7 +28,8 @@
     C: ['111', '100', '100', '100', '111'],
     V: ['101', '101', '101', '101', '010'],
     S: ['111', '100', '111', '001', '111'],
-    T: ['111', '010', '010', '010', '010']
+    T: ['111', '010', '010', '010', '010'],
+    D: ['110', '101', '101', '101', '110']
   }
 
   function rect(ctx, x, y, w, h, color) {

@@ -2,7 +2,7 @@
 
 Vietnamese: [README.md](README.md)
 
-A team of agents running in Orca: an **orchestrator** coordinates a **researcher**, **planner**, **coder**, **reviewer** and **tester**
+A team of agents running in Orca: an **orchestrator** coordinates a **researcher**, **designer**, **planner**, **coder**, **reviewer** and **tester**
 for one ticket. Which AI / model each role runs on is configured per repo (Claude by default).
 
 ## Install
@@ -124,7 +124,7 @@ in both languages (e.g. "sửa 1, 3" / "fix 1, 3", "không sửa" / "skip").
 ## Usage
 | Command (Claude Code) | What it does |
 |---|---|
-| `/super-agents:dev <ticket> [--research]` | Opens an orchestrator tab: (research, when `--research` is given or the ticket is unclear) → plan → you approve → code → review → test → acceptance → you approve |
+| `/super-agents:dev <ticket> [--research]` | Opens an orchestrator tab: (research, when `--research` is given or the ticket is unclear) → (design, for a UI ticket with no design) → plan (+ a UI / UX section) → you approve → code → review → test → design check → acceptance → you approve |
 | `/super-agents:research [here] <question>` | Research only, no code (shortcut for `/super-agents:dev research`) |
 | `/super-agents:research [here] idea <idea>` | Is the idea worth investing in / pursuing: 3 researchers gather evidence (need / value, cost / feasibility, alternatives), a skeptic challenges it; verdict **Pursue / Start small / Wait for evidence / Drop** with confidence, an evidence table (source, strong / medium / weak) and the cheapest next step to settle what is unsure. Saved to `.agents/research/<date>-<name>.md`, no code |
 | `/super-agents:dev review <ticket> [branch]` | Already-written code: review → fix → test |
@@ -135,6 +135,7 @@ in both languages (e.g. "sửa 1, 3" / "fix 1, 3", "không sửa" / "skip").
 | `quick` / `standard` / `deep` (added to `dev` / `review`) | Review depth: `quick` checks criteria, logic and rules (and port parity when there are source files); `standard` adds the list-then-ask lifecycle step; `deep` adds `git log -L` history, similar code in the repo and a diff-only reviewer. None → the orchestrator picks by size and risk (risky or an MR review → `deep`) |
 | `env <name\|url>` (added to `dev` / `review`) | The tester tests a real environment (e.g. a staging / production web domain) instead of a local build. Set the domains in ⚙ Team → **Test environments (env)** of the Agent Office panel (written to `environments` in `.agents/team.json`: `{ "develop": "https://…", "staging": "https://…", "production": "https://…" }`), each environment's test accounts in the rules (`notes`); call it with `env develop`, e.g. `/super-agents:review <ticket> env develop`. The tester first checks the environment runs the build under test; test accounts only, no payments / deleting / changing real data, production is look-only |
 | `/super-agents:audit [here] [folder …]` | Quality audit of the whole repo (or folders): bugs, security, what breaks under load, risky code without tests, slow paths, what to delete / merge / split. Up to 3 reviewers split it (Claude with ponytail runs `/ponytail:ponytail-audit` first), a skeptic checks the blocking ones; the report goes to `.agents/audits/<date>-<name>.md` and asks what to fix, fixing nothing itself. Shortcut for `/super-agents:dev audit`; `here` runs in this tab and locks the edit tools like `review here` |
+| `/super-agents:design [here] system \| <ticket>` | The designer owns UI / UX. `system`: draws the design system out of the code (tokens, component catalog, inconsistencies) into `.agents/design/system.md` + `tokens.json`. A ticket: designs every screen and state (loading, empty, error, long text), the flow, the way back, focus / D-pad, using only the design system's tokens / components; in Figma when `design.figma` is set, else `<plan>.design.html` next to the plan file. Stops for your approval, no code. Shortcut of `/super-agents:dev design`. In `/dev`, a UI ticket with no design gets this step on its own, plus a UI / UX section in the plan and a design check of the tester's screenshots; `no-design` skips it |
 | `/super-agents:debug [here] <bug / ticket>` | Methodical bug fixing: reproduce + collect logs → up to 3 hypotheses, one researcher each → the root cause (`file:line`, evidence) → **you approve** → the coder writes a failing test first, then fixes → review, test. Three fixes that do not hold → stop and ask. `here` locks the edit tools until you answer "fix …" |
 | `/super-agents:dev status` | Table of workers busy / idle / waiting |
 | `/super-agents:setup` | Installs what this machine still lacks (the Agent Office panel in Orca, the orchestration skill, the Codex plugin; optionally graphify and the VieNeu-TTS voice), asking before each step |
@@ -164,6 +165,7 @@ Copy `skills/dev/team.default.json` to `<repo>/.agents/team.json` then edit:
   then checks the plan (requirements covered, files real, what runs in parallel) before you approve it. To spend less,
   give the planner a lighter model (`sonnet`, `haiku` for small tickets) and keep the orchestrator on a strong one.
 - `notes`: the repo's own rules; the orchestrator copies them into the worker's spec.
+- `design` (optional): `{ "system": ".agents/design/system.md", "figma": "<Figma file link>" }` — the repo's design system (a token / docs file or a Figma library) and the Figma file the designer may draw a ticket's design in. Empty → the designer looks for the design system in the repo and designs tickets as an HTML mockup.
 - `reviewRules` (optional): review rules per path, glob → rule files, e.g. `{ "webApp/**": [".agents/skills/web/SKILL.md"] }`;
   each reviewer gets only the rule files matching the files it reviews. `"**": [".agents/review-precedents.md"]` is the
   **precedents** file: one line per past bug that read as fine at first, read in every review; the reviewer's lessons propose additions.
@@ -173,7 +175,7 @@ runs `/ponytail:ponytail-debt` at acceptance.
 
 ## Agent Office (Orca plugin, optional): office panel + visual team.json editing
 The `office/` panel: a pixel office in Orca's right sidebar, each agent is an employee at a desk. Shirt color by role,
-letter on the shirt chest (O orchestrator, RS researcher, P planner, C coder, RV reviewer, S skeptic, T tester);
+letter on the shirt chest (O orchestrator, RS researcher, P planner, C coder, RV reviewer, S skeptic, T tester, D designer);
 (read from the tab name: `coder · …`), hair by AI; typing = working, raised hand + "!" = needs you, "…" + coffee cup = waiting,
 "✓" = done (leaves the desk after 10 minutes). Hover over a desk to see the name, role, status, time.
 

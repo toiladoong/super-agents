@@ -2,7 +2,7 @@
 
 English: [README.en.md](README.en.md)
 
-Nhóm agent chạy trong Orca: **orchestrator** điều phối **researcher**, **planner**, **coder**, **reviewer**, **tester**
+Nhóm agent chạy trong Orca: **orchestrator** điều phối **researcher**, **designer**, **planner**, **coder**, **reviewer**, **tester**
 cho một ticket. Mỗi vai chạy bằng AI / model nào là cấu hình theo repo (mặc định Claude).
 
 ## Cài
@@ -122,7 +122,7 @@ tiếng Anh đều được hiểu ("sửa 1, 3" / "fix 1, 3", "không sửa" / 
 ## Dùng
 | Lệnh (Claude Code) | Làm gì |
 |---|---|
-| `/super-agents:dev <ticket> [--research]` | Mở tab orchestrator: (research, khi có `--research` hoặc ticket chưa rõ) → kế hoạch → bạn duyệt → code → review → test → nghiệm thu → bạn duyệt |
+| `/super-agents:dev <ticket> [--research]` | Mở tab orchestrator: (research, khi có `--research` hoặc ticket chưa rõ) → (thiết kế, ticket giao diện chưa có thiết kế) → kế hoạch (+ mục UI / UX) → bạn duyệt → code → review → test → soát thiết kế → nghiệm thu → bạn duyệt |
 | `/super-agents:research [here] <câu hỏi>` | Chỉ tìm hiểu, không code (lối tắt của `/super-agents:dev research`) |
 | `/super-agents:research [here] idea <ý tưởng>` | Đánh giá ý tưởng có đáng đầu tư / theo đuổi: 3 researcher thu thập bằng chứng (nhu cầu / giá trị, chi phí / khả thi, phương án khác), skeptic phản biện; kết luận **Theo đuổi / Làm bản nhỏ trước / Chờ thêm bằng chứng / Bỏ** kèm độ tin cậy, bảng bằng chứng (nguồn, mạnh / vừa / yếu) và bước rẻ nhất để làm rõ điều chưa chắc. Lưu `.agents/research/<ngày>-<tên>.md`, không code |
 | `/super-agents:dev review <ticket> [nhánh]` | Code đã viết sẵn: review → sửa → test |
@@ -133,6 +133,7 @@ tiếng Anh đều được hiểu ("sửa 1, 3" / "fix 1, 3", "không sửa" / 
 | `quick` / `standard` / `deep` (thêm vào `dev` / `review`) | Mức review: `quick` soát tiêu chí, logic, luật (và so với bản gốc khi có file gốc); `standard` thêm liệt kê-rồi-hỏi vòng đời; `deep` thêm lịch sử `git log -L`, so với code tương tự trong repo và một reviewer chỉ đọc diff. Không ghi → orchestrator chọn theo cỡ và rủi ro (rủi ro hoặc review MR → `deep`) |
 | `env <tên\|url>` (thêm vào `dev` / `review`) | Tester test trên môi trường thật (vd. domain web staging / production) thay vì bản chạy local. Khai báo domain trong ⚙ Team → **Môi trường test (env)** của panel Agent Office (ghi vào `environments` của `.agents/team.json`: `{ "develop": "https://…", "staging": "https://…", "production": "https://…" }`), tài khoản test của từng môi trường ghi ở phần luật (`notes`); gọi bằng `env develop`, vd `/super-agents:review <ticket> env develop`. Tester kiểm tra môi trường đã có bản cần test chưa; chỉ dùng tài khoản test, không thanh toán / xoá / sửa dữ liệu thật, production chỉ xem |
 | `/super-agents:audit [here] [thư mục …]` | Rà chất lượng cả repo (hoặc các thư mục): lỗi, bảo mật, chỗ hỏng khi tải lớn, code rủi ro thiếu test, chỗ chậm, code nên xoá / gộp / tách. Tối đa 3 reviewer chia phần (Claude có ponytail chạy `/ponytail:ponytail-audit` trước), skeptic phản biện lỗi chặn; báo cáo lưu `.agents/audits/<ngày>-<tên>.md`, hỏi sửa mục nào, không tự sửa. Lối tắt của `/super-agents:dev audit`; `here` chạy gọn trong tab, khoá sửa file như `review here` |
+| `/super-agents:design [here] system \| <ticket>` | Designer lo UI / UX. `system`: dựng design system từ code đang có (token, danh mục component, chỗ lệch nhau) vào `.agents/design/system.md` + `tokens.json`. Ticket: thiết kế mọi màn và trạng thái (loading, rỗng, lỗi, chữ dài), luồng, đường Back, focus / D-pad, chỉ dùng token / component của design system; lên Figma khi có `design.figma`, không thì `<plan>.design.html` cạnh file plan. Dừng cho bạn duyệt, không code. Lối tắt của `/super-agents:dev design`. Trong `/dev`, ticket giao diện chưa có thiết kế thì designer tự làm bước này, thêm mục UI / UX vào plan và soát ảnh tester chụp sau test; `no-design` để bỏ |
 | `/super-agents:debug [here] <lỗi / ticket>` | Sửa lỗi có phương pháp: tái hiện + thu log → tối đa 3 giả thuyết, mỗi researcher kiểm một → báo nguyên nhân gốc (`file:line`, bằng chứng) → **bạn duyệt** → coder viết test đỏ trước rồi sửa → review, test. Sửa 3 lần không được thì dừng hỏi. `here` khoá sửa file tới khi bạn trả lời "sửa …" |
 | `/super-agents:dev status` | Bảng worker đang làm / rảnh / chờ |
 | `/super-agents:setup` | Cài nốt phần máy này còn thiếu (panel Agent Office trong Orca, skill orchestration, bản cho Codex; tuỳ chọn graphify, giọng đọc VieNeu-TTS), hỏi trước từng bước |
@@ -162,6 +163,7 @@ Chép `skills/dev/team.default.json` vào `<repo>/.agents/team.json` rồi chỉ
   hoạch (đủ yêu cầu, file có thật, phần nào chạy song song) trước khi đưa bạn duyệt. Muốn rẻ hơn thì cho planner model
   nhẹ (`sonnet`, ticket nhỏ có thể `haiku`) và giữ orchestrator ở model mạnh.
 - `notes`: luật riêng của repo, orchestrator chép vào spec của worker.
+- `design` (tuỳ chọn): `{ "system": ".agents/design/system.md", "figma": "<link file Figma>" }` — design system của repo (file token / tài liệu hoặc thư viện Figma) và file Figma designer được vẽ thiết kế ticket vào. Trống thì designer tự tìm design system trong repo, thiết kế ticket bằng HTML mockup.
 - `reviewRules` (tuỳ chọn): luật review theo đường dẫn, glob → file luật, vd `{ "webApp/**": [".agents/skills/web/SKILL.md"] }`;
   reviewer chỉ được giao các file luật khớp với file nó review. `"**": [".agents/review-precedents.md"]` là file
   **tiền lệ**: mỗi dòng một lỗi cũ từng bị đọc lướt là "không sao", reviewer đọc ở mọi lượt; bài học của reviewer đề xuất thêm vào đó.
@@ -171,7 +173,7 @@ chạy `/ponytail:ponytail-debt` lúc nghiệm thu.
 
 ## Agent Office (plugin Orca, tuỳ chọn): panel văn phòng + sửa team.json trực quan
 Panel `office/`: văn phòng pixel trong sidebar phải của Orca, mỗi agent là một nhân viên ngồi bàn. Màu áo theo vai,
-chữ cái trên ngực áo (O orchestrator, RS researcher, P planner, C coder, RV reviewer, S skeptic, T tester);
+chữ cái trên ngực áo (O orchestrator, RS researcher, P planner, C coder, RV reviewer, S skeptic, T tester, D designer);
 (đọc từ tên tab: `coder · …`), tóc theo AI; gõ phím = đang làm, giơ tay + "!" = cần bạn, "…" + cốc cà phê = đang chờ,
 "✓" = xong (rời bàn sau 10 phút). Rê chuột lên bàn để xem tên, vai, trạng thái, thời gian.
 

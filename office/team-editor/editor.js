@@ -1,7 +1,7 @@
 // Visual editor for .agents/team.json (super-agents): one row per role, plus the repo's notes.
 // Keeps every key it does not show (such as "_comment") and writes the file back as 2-space JSON.
 ;(async function () {
-  const ROLE_ORDER = ['orchestrator', 'researcher', 'planner', 'coder', 'reviewer', 'tester']
+  const ROLE_ORDER = ['orchestrator', 'researcher', 'designer', 'planner', 'coder', 'reviewer', 'tester']
   const AGENTS = ['claude', 'codex', 'antigravity', 'cursor', 'opencode']
   // Suggested models per AI (checked 2026-11-19); the lists drift and depend on the account, so "nhập tên khác…" stays open.
   const MODELS = {

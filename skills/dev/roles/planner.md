@@ -20,7 +20,8 @@ Header: ticket, date, branch / commit at planning time, status `chờ duyệt` /
    files). Reuse what the repo already has; name the helper / component you mean. A part ported from another platform
    (the ticket or `notes` say which one is the standard) also lists its **source files**: that platform's code for the
    same flow, found in the repo, which the coder follows and the reviewer compares against: at most 3, the closest
-   match first.
+   match first. With a design (the ticket's Figma, or the designer's design file / frames), the parts follow its
+   screens and states, and the plan links it as the source the coder follows.
 3. **Acceptance criteria:** each one checkable by the tester (states, platforms, screen sizes, edge cases), not "works
    well".
 4. **Run plan:** `Parallel 1: [A, B] → after A: [C]`, with the merge-conflict risks (parts touching the same files never
@@ -30,8 +31,8 @@ Header: ticket, date, branch / commit at planning time, status `chờ duyệt` /
 
 Keep it as short as the ticket allows: a small ticket is one part and a few lines.
 
-When the orchestrator sends the plan back, edit the file in place: fix what it names, keep the rest, and never drop a
-"Rulings" section.
+When the orchestrator sends the plan back, edit the file in place: fix what it names, keep the rest, and never drop the
+"Rulings" or "UI / UX" sections (nor the `(UX)` acceptance criteria).
 
 ## Report (in `worker_done`)
 The plan file's path, the parts and the run plan in a few lines, and the open questions. Anything you could not read or
