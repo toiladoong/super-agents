@@ -316,15 +316,17 @@ The stop points and the order of the parts are held by Orca, not by the orchestr
 <command> --help` gives the flags):
 - **Run:** before the first worker, `orca orchestration run-create --objective "<name>"`.
 - **Tasks:** once the plan is checked, one task per work part, `task-create --task-title "coder · <name> <part>"
-  --spec-file <the coder's spec> --deps '<ids>'`, and per part one `pass · <name> <part>` task with no worker. Each
+  --spec-file <the coder's spec> --deps '["<id>","<id>"]'` (a JSON array of task ids, never a comma list), and per
+  part one `pass · <name> <part>` task with no worker. Each
   coder task depends on the approval task; a dependent part's also on the `pass` task of every part it needs (the run
   plan's sequential points).
 - **Plan approval:** `task-create --task-title "approval · <name>" --spec "plan approval, no worker"`, then
   `gate-create --task <approval id> --question "Duyệt kế hoạch <plan file>?" --options '["approve","change"]'` and
   ask the user. Only on the user's approval: `gate-resolve --id <gate id> --resolution approve` and `task-update --id
   <approval id> --status completed`. A change → back to the planner, the gate stays.
-- **Starting parts:** only the tasks `task-list --ready` shows, with `worker-start --task <id> …` (never `--spec` for a
-  part: it would make a task outside the graph). A part reaches PASS → `task-update --id <its pass task> --status
+- **Starting parts:** only the `coder ·` tasks that `task-list --ready` shows, each with `worker-start --task <id> …`
+  (never `--spec` for a part: it would make a task outside the graph). The `approval`, `pass` and `lessons` tasks have
+  no worker: never start one, they are completed with `task-update` only. A part reaches PASS → `task-update --id <its pass task> --status
   completed` after the local commit of step 2; its dependents become ready.
 - **Escalation after 2 fix rounds:** `gate-create --task <the part's pass task> --question "<issues still open after
   2 rounds, with evidence>" --options '["stop","one more round","re-plan"]'`, tell the user, and send nothing more to

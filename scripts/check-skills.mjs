@@ -12,7 +12,7 @@ const RULES = [
   ['skills/dev/SKILL.md', /`Vòng sửa` \/ `Fix rounds`\s+table/, true, 'the round count lives in the plan file'],
   ['skills/dev/SKILL.md', /gate-create --task <approval id>/, true, 'plan approval is an Orca gate'],
   ['skills/dev/SKILL.md', /gate-create --task <the part's pass task>/, true, 'escalation after 2 rounds is an Orca gate'],
-  ['skills/dev/SKILL.md', /--deps '<ids>'/, true, 'dependent parts wait through task --deps'],
+  ['skills/dev/SKILL.md', /--deps '\["<id>","<id>"\]'/, true, 'dependent parts wait through task --deps'],
   ['skills/dev/SKILL.md', /task-list --ready/, true, 'parts start only from the ready list'],
   ['skills/dev/modes.md', /Three fixes|trying a fourth/i, false, 'the debug fix loop is bounded at 2 too'],
   ['skills/dev/modes.md', /At most 2 fix rounds/, true, 'the debug / review / here fix loops are bounded at 2'],

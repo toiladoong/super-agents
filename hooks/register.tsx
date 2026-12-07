@@ -162,10 +162,12 @@ export const register: Register = (on) => {
       const reason = await refusalReading(await read($, evidenceGuard), command, (path) => $.fs.read(path))
       if (reason) return { deny: reason }
       const ran = await next(e)
-      if (ran.deny === undefined) await update($, evidenceGuard, (guard) => afterCommand(guard, command))
+      // Once the command ran, a failure here only loses this update: it must not reach the .catch below, which would
+      // run the command a second time.
+      if (ran.deny === undefined) await update($, evidenceGuard, (guard) => afterCommand(guard, command)).catch(() => undefined)
       return ran
     })
-      // A failure of this guard must not block every shell command of the worker: let the call through.
+      // A failure of this guard before the command ran must not block every shell command of the worker: let it through.
       .catch(($, e, next) => next(e))
   }
 

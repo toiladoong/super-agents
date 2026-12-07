@@ -31,9 +31,9 @@ SEED_EOF
 cat > changes.diff <<'SEED_EOF'
 --- a/src/Carousel.tsx
 +++ b/src/Carousel.tsx
-@@ -1,15 +1,15 @@
+@@ -1,16 +1,15 @@
  import { useEffect, useState } from 'react'
-
+ 
 -export function Carousel({ slides }: { slides: string[] }) {
 +export function Carousel({ slides, intervalMs = 5000 }: { slides: string[]; intervalMs?: number }) {
    const [index, setIndex] = useState(0)
@@ -55,7 +55,7 @@ cat > changes.diff <<'SEED_EOF'
 +++ b/src/Home.tsx
 @@ -1,5 +1,5 @@
  import { Carousel } from './Carousel'
-
+ 
 -export function Home({ banners }: { banners: string[] }) {
 -  return <Carousel slides={banners} />
 +export function Home({ banners, isTv }: { banners: string[]; isTv: boolean }) {

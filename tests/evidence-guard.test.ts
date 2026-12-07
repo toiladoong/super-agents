@@ -132,3 +132,54 @@ test('the mod refuses a report whose file it cannot read', async ($, on) => {
   expect((await powershell(`${send} --body-file C:/tmp/report.md`)).deny).toBe(unreadableReportReason('C:/tmp/report.md'))
   expect((await powershell(DONE)).deny).toBeUndefined()
 })
+
+const SEND = 'orca orchestration send --type worker_done --outcome succeeded --subject "done"'
+const noFile = async (): Promise<string> => {
+  throw new Error('no file')
+}
+
+test('a report written in the command by a heredoc or on stdin is read from the command', async () => {
+  const checked = afterCommand(afterEdit(afterPrompt(NO_WORKER, TASK)), 'pnpm test')
+  const heredoc = `${SEND} --body "$(cat <<'EOF'\npnpm test: 12 passed\n${DIFF_STAT}\nEOF\n)"`
+  expect(reportFileOf(heredoc)).toBeNull()
+  expect(await refusalReading(checked, heredoc, noFile)).toBeNull()
+  const stdin = `${SEND} --body-file - <<'EOF'\npnpm test: 12 passed\n${DIFF_STAT}\nEOF`
+  expect(reportFileOf(stdin)).toBeNull()
+  expect(await refusalReading(checked, stdin, noFile)).toBeNull()
+  // Piped from a file the hook does not open: only the command's own text counts.
+  expect(await refusalReading(checked, `cat r.md | ${SEND} --body-file -`, noFile)).toBe(REPORT_DENY_REASON)
+})
+
+test('a shell write counts before a check word in it, and reading is not a check', async () => {
+  const checked = afterCommand(afterEdit(afterPrompt(NO_WORKER, TASK)), 'pnpm test')
+  for (const write of ['Set-Content src/a.test.ts "x"', 'cp x.ts tests/a.test.ts', 'rm -rf build']) {
+    expect(refusal(afterCommand(checked, write), DONE)).toBe(EVIDENCE_DENY_REASON)
+  }
+  for (const read of ['Get-Content tests/a.test.ts', 'Select-String -Path src/a.ts -Pattern test', 'dir tests', 'cd build', 'Set-Location build', 'Get-ChildItem tests', 'type tests\a.test.ts']) {
+    expect(isCheckCommand(read)).toBe(false)
+  }
+})
+
+test('logging a check to a file keeps the check, and => is no redirect', async () => {
+  const edited = afterEdit(afterPrompt(NO_WORKER, TASK))
+  expect(refusal(afterCommand(edited, 'pnpm test | Out-File r.txt'), DONE)).toBeNull()
+  expect(refusal(afterCommand(edited, 'pnpm test 2>&1 | tee run.log'), DONE)).toBeNull()
+  const checked = afterCommand(edited, 'pnpm test')
+  expect(refusal(afterCommand(checked, 'grep -n "=>" src/a.ts'), DONE)).toBeNull()
+  expect(refusal(afterCommand(checked, 'node -e "[1].map(x => x)"'), DONE)).toBeNull()
+})
+
+test('a report file path follows the shell: cd before it and Git Bash drive paths', async () => {
+  expect(reportFileOf(`cd web && ${SEND} --body-file report.md`)).toBe('web/report.md')
+  expect(reportFileOf(`${SEND} --body-file /c/tmp/r.md`)).toBe('C:/tmp/r.md')
+  expect(reportFileOf(`cd /c/work && ${SEND} --body-file r.md`)).toBe('C:/work/r.md')
+  expect(reportFileOf(`cd web && ${SEND} --body-file C:/abs/r.md`)).toBe('C:/abs/r.md')
+  // /tmp and ~ of Git Bash cannot be mapped from here: the refusal says what to use instead.
+  expect(unreadableReportReason('/tmp/r.md')).toContain('Git Bash')
+})
+
+test('a guard state from an older version (no checks) does not throw', async () => {
+  const legacy = { role: 'coder', hasEdited: true, isCheckedSinceEdit: true } as never
+  expect(refusal(legacy, DONE)).toBe(EVIDENCE_DENY_REASON)
+  expect(refusal(afterCommand(legacy, 'pnpm test'), DONE)).toBeNull()
+})

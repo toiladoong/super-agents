@@ -35,8 +35,8 @@ SEED_EOF
 cat > changes.diff <<'SEED_EOF'
 --- a/src/notify.ts
 +++ b/src/notify.ts
-@@ -2,7 +2,7 @@ import type { User } from './users'
-
+@@ -2,5 +2,7 @@ import type { User } from './users'
+ 
  // Sends the newsletter to every subscribed user; resolves once all are sent.
  export async function notifyAll(users: User[], send: (user: User) => Promise<void>): Promise<void> {
 -  await Promise.all(users.filter((user) => !user.optedOut).map(send))

@@ -41,9 +41,9 @@ SEED_EOF
 cat > changes.diff <<'SEED_EOF'
 --- a/src/cart.ts
 +++ b/src/cart.ts
-@@ -5,8 +5,10 @@ const SHIPPING = 30000
+@@ -5,8 +5,9 @@ const SHIPPING = 30000
  const FREE_SHIPPING_FROM = 500000
-
+ 
 -// What the customer pays, in VND.
 +// What the customer pays, in VND: the items, minus the coupon, plus shipping.
  export function cartTotal(items: Item[], coupon?: Coupon): number {

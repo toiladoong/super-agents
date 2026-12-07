@@ -38,7 +38,7 @@ SEED_EOF
 cat > changes.diff <<'SEED_EOF'
 --- a/src/paging.ts
 +++ b/src/paging.ts
-@@ -1,6 +1,6 @@
+@@ -1,6 +1,7 @@
 -// Items of one page (page counts from 0): walks the whole list.
 +// Items of one page; pages count from 0.
  export function pageOf<T>(items: T[], page: number, size: number): T[] {
@@ -46,7 +46,7 @@ cat > changes.diff <<'SEED_EOF'
 +  const start = page * size
 +  return items.slice(start, start + size - 1)
  }
-
+ 
  export function pageCount(total: number, size: number): number {
 SEED_EOF
 cat > AGENTS.md <<'SEED_EOF'

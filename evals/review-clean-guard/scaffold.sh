@@ -38,7 +38,7 @@ cat > changes.diff <<'SEED_EOF'
 --- a/src/stats.test.ts
 +++ b/src/stats.test.ts
 @@ -3,4 +3,5 @@ import { average } from './stats'
-
+ 
  test('average', () => {
    expect(average([2, 4])).toBe(3)
 +  expect(average([])).toBe(0)
