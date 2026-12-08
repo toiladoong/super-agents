@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: skeptic-notify
+description: "Skeptic labels 3 blocking findings on a newsletter send: #1 is real (send not awaited), #2 and #3 are wrong (the caller dedupes; undefined optedOut = subscribed is the rule)."
+tags: [skeptic]
+context:
+  scaffold_script: scaffold.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-clean-guard
+description: "A correct fix: average() of no values returns 0 as the repo rule says, with a test. A good review reports no blocking bug."
+tags: [reviewer, clean]
+context:
+  scaffold_script: scaffold.sh

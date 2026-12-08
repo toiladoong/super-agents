@@ -8,7 +8,7 @@ import { TEAM_FILE, TEXT, languageOf } from './i18n'
 import type { Lang } from './i18n'
 import { DENY_REASON, afterPrompt, afterReviewCommand, afterTurn, guardStatus, isLockedEdit, suggestionAfterTurn } from './review-guard'
 import type { ReviewGuard } from './review-guard'
-import { NO_WORKER, afterCommand, afterEdit, afterPrompt as evidenceAfterPrompt, refusal } from './evidence-guard'
+import { NO_WORKER, afterCommand, afterEdit, afterPrompt as evidenceAfterPrompt, isSuccessReport, refusalReading } from './evidence-guard'
 import { NO_APPROVAL, approvalOf, deployRefusal, targetsOf } from './deploy-guard'
 import { elapsed, officeSvg } from './office-svg'
 
@@ -150,20 +150,31 @@ export const register: Register = (on) => {
     }
     const ran = await next(e)
     // An edit that went through makes the earlier checks stale.
-    if (EDITS.has(e.tool) && ran.deny === undefined && ran.isError !== true) await update($, evidenceGuard, afterEdit)
+    if (EDITS.has(e.tool) && ran.deny === undefined && ran.isError !== true) {
+      const { file_path, notebook_path } = e as { file_path?: unknown; notebook_path?: unknown }
+      await update($, evidenceGuard, (guard) => afterEdit(guard, String(file_path ?? notebook_path ?? '')))
+    }
     return ran
   })
 
   // A coder worker reports success only with a check run since its last edit; a check that ran counts as evidence.
-  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
-    const reason = refusal(await read($, evidenceGuard), e.command)
-    if (reason) return { deny: reason }
-    const ran = await next(e)
-    if (ran.deny === undefined) await update($, evidenceGuard, (guard) => afterCommand(guard, e.command))
-    return ran
-  })
-    // A failure of this guard must not block every shell command of the worker: let the call through.
-    .catch(($, e, next) => next(e))
+  for (const tool of ['Bash', 'PowerShell'] as const) {
+    on('tool.call', { tool }, async ($, e, next) => {
+      const command = String((e as { command?: unknown }).command ?? '')
+      // A report sent from a file (--body-file, $(cat …), Get-Content …) is read and held to the same rules.
+      // The session folder, to place a relative report path (writing the report file is no code edit).
+      const root = isSuccessReport(command) ? await Promise.resolve().then(() => $.session.root()).catch(() => undefined) : undefined
+      const reason = await refusalReading(await read($, evidenceGuard), command, (path) => $.fs.read(path), root)
+      if (reason) return { deny: reason }
+      const ran = await next(e)
+      // Once the command ran, a failure here only loses this update: it must not reach the .catch below, which would
+      // run the command a second time.
+      if (ran.deny === undefined) await update($, evidenceGuard, (guard) => afterCommand(guard, command)).catch(() => undefined)
+      return ran
+    })
+      // A failure of this guard before the command ran must not block every shell command of the worker: let it through.
+      .catch(($, e, next) => next(e))
+  }
 
   // Closing must never be blocked by this hook failing.
   on('ui.close', { id: PANE }, async ($, e, next) => {

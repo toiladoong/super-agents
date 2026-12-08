@@ -15,6 +15,6 @@ export type OfficeView = { agents: OfficeAgent[]; error: string | null; now: num
 
 declare module 'claude-code' {
   interface PluginState {
-    'super-agents': { view: OfficeView; showHelp: boolean; reviewGuard: { isActive: boolean; isTurnAllowed: boolean }; reviewSuggestion: string | null; evidenceGuard: { role: 'coder' | null; hasEdited: boolean; isCheckedSinceEdit: boolean }; deployGuard: { approvedEnv: string | null } }
+    'super-agents': { view: OfficeView; showHelp: boolean; reviewGuard: { isActive: boolean; isTurnAllowed: boolean }; reviewSuggestion: string | null; evidenceGuard: { role: 'coder' | null; hasEdited: boolean; checks: string[]; edits: string[]; before: { hasEdited: boolean; checks: string[] } | null }; deployGuard: { approvedEnv: string | null } }
   }
 }

@@ -103,7 +103,8 @@ Skip the Code step, start from Review on the written code.
   standard) → find its source files there (grep by screen / function name, at most 3, closest first) and list them in
   the reviewer's spec. **Ask the user to approve.**
 - **Review → fix:** reviewer as in step 3. Blocking issues → one `coder` worker fixes on **that worktree**; if it is
-  `current`, tell the user not to edit by hand at the same time. After the fix, review again.
+  `current`, tell the user not to edit by hand at the same time. After the fix, review again; at most 2 fix
+  rounds, counted in the plan file ("Adversarial review" in `SKILL.md`).
 - **Test, acceptance:** as in steps 4, 5. For code in `current`, a dev server already running from this checkout can be
   used as is. A UI change → the design check of step 4 too: the reviewer's "needs a human check" items about looks go
   to the designer with the tester's screenshots; animation and feel on a real device stay with the user.
@@ -131,8 +132,9 @@ Find the root cause before any fix; a fix without a known cause is a guess.
 3. **Root cause report:** the cause (`file:line`), the evidence, why the other hypotheses are ruled out, and the
    proposed fix (the smallest at the root, not a patch over the symptom). **Ask the user to approve** before fixing.
 4. **Fix:** a `coder` writes a test that fails on the bug first, then fixes the cause, with evidence (the test red
-   before, green after); then review and test as in steps 3–4 of the flow. Three fixes that did not hold → stop: the
-   cause or the design is wrong, report and ask the user instead of trying a fourth.
+   before, green after); then review and test as in steps 3–4 of the flow. At most 2 fix rounds, counted in the plan
+   file ("Adversarial review" in `SKILL.md`; the 3 hypotheses of step 2 are not rounds): a fix that still does not
+   hold after 2 → stop: the cause or the design is wrong, escalate to the user instead of trying a third.
 - **`here`:** the same in this tab with subagents per "In one tab"; the plugin's mod locks the edit tools for
   `debug here` until the user answers "sửa …" / "fix …" to the root cause report, and the run closes with
   `✅ Review xong` / `✅ Review done`.
@@ -207,8 +209,9 @@ parameter if any, and the level from the "Effort" section via its `effort` param
   line `✅ Review xong` / `✅ Review done`, when the user answers "không sửa" / "skip" or "bỏ qua" / "ignore", or when
   the user types another `/…` command); if refused, report the issue table and ask, do not retry or fix via Bash.
 - **Fix:** only the issues the user picked. This tab fixes them itself (per `roles/coder.md`: minimal, with a
-  reproducing test); then one subagent re-reviews, only checking whether the issues are closed. Stop when there is no
-  more progress.
+  reproducing test); then one subagent re-reviews, only checking whether the issues are closed. At most 2 fix rounds,
+  each a row in the plan file's `Vòng sửa` / `Fix rounds` table (written in the fix turn, which the lock lets through);
+  after 2, or earlier when there is no more progress, stop and ask the user instead of another round.
 - **Test:** a tester subagent (the repo's tester agent if any, e.g. `web-tester`) or the tab tests itself per
   `roles/tester.md`, the reviewer's "needs a human check" criteria included. A UI change → then a designer subagent
   (the repo's designer agent if `notes` points to one) does the design check on the tester's screenshots.

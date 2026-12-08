@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-carousel-cleanup
+description: "Autoplay moved to its own effect loses clearInterval: intervals pile up and outlive the carousel (src/Carousel.tsx:6)."
+tags: [reviewer]
+context:
+  scaffold_script: scaffold.sh

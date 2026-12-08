@@ -32,7 +32,7 @@ Header: ticket, date, branch / commit at planning time, status `chờ duyệt` /
 Keep it as short as the ticket allows: a small ticket is one part and a few lines.
 
 When the orchestrator sends the plan back, edit the file in place: fix what it names, keep the rest, and never drop the
-"Rulings" or "UI / UX" sections (nor the `(UX)` acceptance criteria).
+"Rulings", "UI / UX" or `Vòng sửa` / `Fix rounds` sections (nor the `(UX)` acceptance criteria).
 
 ## Report (in `worker_done`)
 The plan file's path, the parts and the run plan in a few lines, and the open questions. Anything you could not read or

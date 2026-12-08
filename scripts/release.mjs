@@ -11,6 +11,9 @@ if (!/^\d+\.\d+\.\d+$/.test(version ?? '')) {
 }
 // `shell` finds orca / git as .cmd on Windows too; the arguments are fixed strings and a checked version.
 const run = (command, args) => execFileSync(command, args, { encoding: 'utf8', shell: true }).trim()
+// The skill's harness rules (bounded fix rounds, stops as plain questions, Orca deps for sequential parts) must still
+// be in the text.
+execFileSync('node', ['scripts/check-skills.mjs'], { stdio: 'inherit' })
 if (run('git', ['status', '--porcelain'])) {
   console.error('Commit or stash your changes first.')
   process.exit(1)

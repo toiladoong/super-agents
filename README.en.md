@@ -63,17 +63,22 @@ graph is a lead, always confirmed by reading the code. Without graphify everythi
 
 ## Rules enforced by hooks
 - **Review lock** (`review here`, `audit here`, `debug here`): no file edits until you answer "fix …".
-- **Evidence before done:** a Claude coder worker that edited files and ran no build / lint / test after its last edit has its `worker_done --outcome succeeded` refused, with a note to run the checks and paste the results. It goes through once a check ran, with `--outcome failed`, or when the report says "no test: …". Workers that are not Claude (Codex, Cursor…) do not load the plugin, so they are not held to it.
+- **Evidence before done:** a Claude coder worker that edited files (with an edit tool or a shell command that writes a file, such as `sed -i`, `>`, `Set-Content`) and ran no build / lint / test after its last edit has its `worker_done --outcome succeeded` (through Bash or PowerShell) refused, with a note to run the checks and paste the results. `orca` commands (e.g. `orca orchestration check`) are not checks, except `orca plugin test | validate`. The report must quote the check command that ran, its result (pass / fail counts or exit code) and the `git diff --stat` summary line ("N files changed"). It goes through with all of that, with `--outcome failed`, or when the report says "no test: …" and gives the `git diff --stat`. A report sent from a file (`--body-file <path>`, `$(cat <path>)`, `Get-Content <path>`) is read and held to the same rules; a file that cannot be read is refused. Workers that are not Claude (Codex, Cursor…) do not load the plugin, so they are not held to it.
 
 ## Learning from mistakes
 Reviewers and testers note a "lesson" when they meet a *kind* of mistake that one line of repo rule would prevent (not a
 one-off slip). At acceptance the orchestrator gathers them, drops those a rule already covers, looks them up in
 `.agents/lessons.md` for how often they came up, and proposes **at most 2 lines**, each with the exact rule and the file
-it belongs in (AGENTS.md, `.claude/rules/…`, `.agents/skills/…`, `notes` in team.json). **Added only on your yes**,
-never committed by it. Every lesson offered (added or declined) is logged in `.agents/lessons.md`, so a declined one
+it belongs in (AGENTS.md, `.claude/rules/…`, `.agents/skills/…`, `notes` in team.json). A mistake seen 2 times or more
+gets no more words: the proposal is a machine check (a test, a lint rule, a hook, a rule in a check script, or an eval
+case) with the files it adds or changes; a bug the reviewer missed also gets a reproduction: an eval case when the repo has an eval folder, else a plain test
+(an eval case is required only in super-agents' own `evals/`). **Added only on your yes** (a plain question, in every
+mode), never committed by it. Every lesson offered (added or declined) is logged in `.agents/lessons.md`, so a declined one
 that comes back is offered again with its count.
 
 ## Measuring the roles (eval)
+The reviewer and skeptic suite (10 review cases, 2 skeptic cases; graders for bugs found, false alarms, `file:line` + a triggering scenario, and the skeptic's labels) and its baseline: [evals/README.md](evals/README.md) (in Vietnamese).
+
 `evals/` holds `claude plugin eval` cases: each is a diff with a seeded bug (or a clean one, for false alarms) run through `/super-agents:review here`, graded on whether the review finds it, runs a reviewer, and leaves the files alone; `plan-here` runs `/super-agents:dev plan here` with a `haiku` planner in team.json, graded on a planner subagent on that model, a plan with real files, testable criteria and pending status, a stop for approval, and no code edits. Run it again after every change to `skills/dev/**`; the score must not drop:
 
 ```
@@ -137,7 +142,7 @@ in both languages (e.g. "sửa 1, 3" / "fix 1, 3", "không sửa" / "skip").
 | `/super-agents:audit [here] [folder …]` | Quality audit of the whole repo (or folders): bugs, security, what breaks under load, risky code without tests, slow paths, what to delete / merge / split. Up to 3 reviewers split it (Claude with ponytail runs `/ponytail:ponytail-audit` first), a skeptic checks the blocking ones; the report goes to `.agents/audits/<date>-<name>.md` and asks what to fix, fixing nothing itself. Shortcut for `/super-agents:dev audit`; `here` runs in this tab and locks the edit tools like `review here` |
 | `/super-agents:design [here] system \| <ticket>` | The designer owns UI / UX. `system`: draws the design system out of the code (tokens, component catalog, inconsistencies) into `.agents/design/system.md` + `tokens.json`. A ticket: designs every screen and state (loading, empty, error, long text), the flow, the way back, focus / D-pad, using only the design system's tokens / components; in Figma when `design.figma` is set, else `<plan>.design.html` next to the plan file. Stops for your approval, no code. Shortcut of `/super-agents:dev design`. In `/dev`, a UI ticket with no design gets this step on its own, plus a UI / UX section in the plan and a design check of the tester's screenshots; `no-design` skips it |
 | `/super-agents:ops setup | deploy <env> | check [env]` | Devops owns the environments: sets up what is missing (Dockerfile, compose, Caddy with free HTTPS, `deploy.sh` / `rollback.sh`, Telegram alerts; on a VPS: Docker, firewall, ssh by key only), deploys client side (rsync, symlink switch) or server side (image over `docker save | zstd | ssh`, zero-downtime blue-green), rolls back, checks health / security / alerts. A **hook blocks** every deploy, rollback and server change until you yourself type "deploy <env>" / "rollback <env>" / "setup <env>" in that tab, for that turn only. Shortcut of `/super-agents:dev ops` |
-| `/super-agents:debug [here] <bug / ticket>` | Methodical bug fixing: reproduce + collect logs → up to 3 hypotheses, one researcher each → the root cause (`file:line`, evidence) → **you approve** → the coder writes a failing test first, then fixes → review, test. Three fixes that do not hold → stop and ask. `here` locks the edit tools until you answer "fix …" |
+| `/super-agents:debug [here] <bug / ticket>` | Methodical bug fixing: reproduce + collect logs → up to 3 hypotheses, one researcher each → the root cause (`file:line`, evidence) → **you approve** → the coder writes a failing test first, then fixes → review, test. At most 2 fix rounds, then stop and ask. `here` locks the edit tools until you answer "fix …" |
 | `/super-agents:dev status` | Table of workers busy / idle / waiting |
 | `/super-agents:setup` | Installs what this machine still lacks (the Agent Office panel in Orca, the orchestration skill, the Codex plugin; optionally graphify and the VieNeu-TTS voice), asking before each step |
 
@@ -231,7 +236,7 @@ Agent Office panel in Orca. The **Guide** button under the office opens an expla
 `/office` pane and the panel in Orca).
 
 Code is in `hooks/` (`register.tsx`, `agents.ts`, `office-svg.ts`), types in `types/`, tests in `tests/`:
-`claude plugin validate .` and `claude plugin test .`.
+`claude plugin validate .` and `claude plugin test .`. The skill's harness rules (at most 2 fix rounds, approval as a plain question, Orca deps only for sequential parts): `node scripts/check-skills.mjs`, which `release.mjs` runs before releasing.
 
 When you add or change a command, update both guides, each in vi + en: `hooks/help.ts` (the `/office` pane) and
 `office/shared/i18n.js` (the Orca panel), plus the command tables in `README.md` / `README.en.md`.

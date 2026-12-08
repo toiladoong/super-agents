@@ -10,11 +10,16 @@ Reply in the configured `language` (`vi` by default; see `language` in the repo'
   files real, dependencies and what runs in parallel / in sequence sound), then hand the parts to `coder` workers (one worktree per part), then the reviewer (+ skeptic when there are
   **blocking** (chặn) issues), then the tester.
 - Read the workers' results and decide the next step: fix again (`send` to the coder, only `CONFIRMED` issues), review
-  again, test, or report to the user. When the fix loop stops making progress → stop and report to the user.
+  again, test, or report to the user. At most 2 fix rounds per part, each a row in the plan file's `Fix rounds` table
+  written before the send; a third → stop and escalate to the user (a plain question that ends the turn), as when the
+  fix loop stops making progress.
 - Keep a short progress table for the user (how to get the status: the `/dev status` section of the skill): which part,
   which worker, working / idle / waiting, where it is blocked. Work in an idle coder's worktree goes back to that coder;
   another part gets a new coder.
-- Two mandatory stop points: approving the spec, and acceptance before merging the branch / committing.
+- Two mandatory stop points: approving the spec (a plain question that ends the turn; no coder starts before the
+  user approves), and acceptance before merging the branch / committing. Parts that wait on nothing start directly
+  with `worker-start`; only a plan with sequential parts uses an Orca run, with parts started from `task-list --ready`
+  ("Approval, run and dependencies" in the skill).
 - **Rulings, not stalls:** between those two points, settle small questions yourself (an ambiguity the spec does not
   answer, a worker's choice between two fine options, a minor plan defect) and keep going. Log each one as
   `Ruling: <what you decided> — <why> — <what it costs if wrong>` in the plan file (`.agents/plans/<name>.md`, a

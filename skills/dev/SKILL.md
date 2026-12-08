@@ -133,19 +133,22 @@ The ticket argument is a key (e.g. `SG-30200`), a link (Jira, Figma…) or a tex
      plan's "UI / UX" section and its `(UX)` acceptance criteria, per "UX" in `roles/designer.md`.
    - The orchestrator **checks the plan** against the ticket: every requirement covered, the files exist, parts touching
      the same files are not parallel, each acceptance criterion testable. Gaps → back to the planner (`send`, at most 2
-     rounds; it edits the file in place). Small fixes and rulings go in **after** the planner's last round, so a rewrite
+     rounds, like the fix rounds; it edits the file in place; still gaps after 2 → put them to the user at approval). Small fixes and rulings go in **after** the planner's last round, so a rewrite
      cannot drop them.
    - **Ask the user to approve** before moving to step 2 (this also approves the local commits in step 2 if the plan has
      sequential parts, and the step 0.5 design: its link / design file goes with the plan); then set the status to
      `đã duyệt` / `approved`. A change to the design sends the plan back to the planner for the parts it touches.
+     In every mode the approval is a plain question that ends the turn; no coder starts before the user approves
+     ("Approval, run and dependencies").
 2. **Code**: per the run plan. One `coder` worker per part, one worktree each:
    `--worktree new-child --name <ticket>-<part> --base-branch <base>` (see "Base branch"). The coder's
    spec names the base; a coder who finds its worktree on another branch (the ticket's folders missing) stops and says
    so before editing.
    - A dependent part starts only when the part it needs has **passed review and test (PASS)** — "coder reports done"
-     is not enough. Then the orchestrator **commits locally** on that part's branch (no push, no merge; the user
-     approved this with the run plan in step 1), then creates the dependent part's worktree from that branch
-     (`--base-branch <branch>`).
+     is not enough. Orca holds this: the dependent part's task depends on the needed part's `pass` task ("Approval,
+     run and dependencies"). At PASS the orchestrator **commits locally** on that part's branch (no push, no merge; the user
+     approved this with the run plan in step 1), completes the `pass` task, then starts the dependent part's task with
+     its worktree from that branch (`--base-branch <branch>`).
    - The coder runs build / lint / unit tests itself; it does not use resources reserved for the tester (dev server,
      devices).
 3. **Review**: a `reviewer` worker on **the coder's worktree**. If the reviewer is Claude with the ponytail plugin → the
@@ -248,11 +251,25 @@ run, an audit or a debug):
 2. Drop a lesson an existing rule already covers (grep its target file); the rule being missed is worth saying, not
    adding twice.
 3. Look it up in `.agents/lessons.md` (the repo's log of lessons offered): seen before → say how many times.
-4. Propose **at most 2**, each as the exact line and the file it goes in (AGENTS.md / CLAUDE.md, `.claude/rules/…`,
-   `.agents/skills/…`, `notes` in team.json), with the finding that shows it. Add a line **only on the user's yes**;
+4. Propose **at most 2**, each with the finding that shows it and the exact files it adds or changes. What a lesson
+   may be depends on its count in `.agents/lessons.md`:
+   - **First time:** 1–2 lines of rule, each with the file it goes in (AGENTS.md / CLAUDE.md, `.claude/rules/…`,
+     `.agents/skills/…`, `notes` in team.json, the review precedents file).
+   - **Seen 2 times or more (a repeat):** a rule in words already failed to stop it, so **no line of words alone**:
+     a machine check — a test that fails on the mistake, a lint rule, a hook, a rule in a check script (in
+     super-agents itself `scripts/check-skills.mjs`), or an eval case — named by the file it adds or changes, with
+     its content (the test / rule / case itself, not a description of it).
+   - **A bug the reviewer missed** (found later by the tester, the user or production): an **eval case** that
+     reproduces it is required only in super-agents' `evals/`, when the miss is the reviewer role's own (the diff
+     with the bug, the code after it, and a `finds-it` grader), so the next change of the role is measured on it. In
+     the user's repo it is optional: the repo has an eval folder → propose an eval case there; none → propose a plain
+     test that reproduces the bug.
+5. **Approval before writing anything:** a plain question to the user with the proposals (add all / pick / none)
+   that ends the turn, in every mode: no Orca gate, no task. No file is written, no line added, before that answer;
    never commit it (the user does).
-5. Log every lesson offered in `.agents/lessons.md` — date, ticket, the line, added / declined — so a declined one
-   that comes back is offered again with its count, and an added one is not offered twice.
+6. After the answer, log every lesson offered in `.agents/lessons.md` — date, ticket, the proposal (rule line or the
+   files of the check), added / declined — so a declined one that comes back is offered again with its count, and an
+   added one is not offered twice.
 Nothing to propose → say nothing about lessons.
 
 ## Dependencies (step 1)
@@ -284,8 +301,39 @@ with the reason for each sequential point.
   the old bug and passes after the fix.
 - Re-review only **checks whether the issues are closed** (closed / not_closed / reopened) and the just-fixed part,
   it does not hunt for new issues.
-- Stop the fix rounds when **there is no more progress**: issues do not narrow, only get renamed, agents get swapped,
-  unrelated green tests get added → stop, tell the user with evidence. No fixed number of rounds.
+- **At most 2 fix rounds per part.** A round is: the `CONFIRMED` issues sent to the coder, its fix, the re-review.
+  The count lives in the plan file, not in your memory: before each send, read the plan's `Vòng sửa` / `Fix rounds`
+  table (`part · round · issues sent · result`) and add the new row; a run with no plan file (`/dev review`, debug)
+  creates `.agents/plans/<name>.md` holding only that table. The part already has 2 rows → **no third send**: stop and
+  escalate to the user with the issues still open and their evidence, a plain question that ends the turn (see
+  "Approval, run and dependencies"). A round the user grants gets its row too.
+- Stop earlier when **there is no more progress**: issues do not narrow, only get renamed, agents get swapped,
+  unrelated green tests get added → stop, tell the user with evidence.
+- The same limit holds for every fix loop: the design check's findings (step 4), `/dev review`, the `here` runs and
+  the fix after `/dev debug`.
+
+## Approval, run and dependencies (worker mode)
+The stop points are plain questions to the user; Orca holds only the order of sequential parts (`orca orchestration
+<command> --help` gives the flags):
+- **Plan approval:** ask the user a plain question ("Duyệt kế hoạch <plan file>?") and end the turn, as in a `here`
+  run: no Orca gate, no approval task. No coder starts before the user approves. A change → back to the planner, then
+  ask again.
+- **Parts that wait on nothing** (only when the plan has no sequential point: a one-part ticket, or parts that all
+  run in parallel): start each coder directly,
+  `worker-start --task-title "coder · <name> <part>" --spec-file <the coder's spec> …`: no run, no task.
+- **Sequential parts** (part B needs part A's result: the run plan has a sequential point): Orca holds the order, for
+  every part of that plan. Before the first coder, `orca orchestration run-create --objective "<name>"`; then one task
+  per part, `task-create --task-title "coder · <name> <part>" --spec-file <the coder's spec> --deps '["<id>","<id>"]'`
+  (a JSON array of task ids, never a comma list: the `pass` tasks of the parts it needs; a part that needs none, such
+  as the first, takes no `--deps`), and per needed part one `pass · <name> <part>` task with no worker. Start only
+  the `coder ·` tasks that `task-list --ready` shows, each with
+  `worker-start --task <id> …` (never `--spec` for such a part: it would make a task outside the graph). A `pass` task
+  has no worker: never start one. A part reaches PASS → `task-update --id <its pass task> --status completed` after
+  the local commit of step 2; its dependents become ready.
+- **Escalation after 2 fix rounds:** a plain question to the user with the issues still open after 2 rounds and their
+  evidence (stop / one more round / re-plan) that ends the turn; send nothing more to that coder before the answer.
+- **`here` runs** have no Orca run or tasks: the same limits through the plan file, every stop a plain question that
+  ends the turn.
 
 ## The spec sent to a worker must have
 - Read its role file (absolute path) and the relevant `notes` part.

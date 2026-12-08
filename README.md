@@ -62,16 +62,21 @@ code để xác nhận. Không có graphify thì mọi thứ vẫn chạy như c
 
 ## Luật được ép bằng hook
 - **Khoá review** (`review here`, `audit here`, `debug here`): chặn sửa file tới khi bạn trả lời "sửa …".
-- **Có bằng chứng mới được báo xong:** worker coder (Claude) đã sửa file mà chưa chạy build / lint / test nào sau lần sửa cuối thì lệnh báo xong `worker_done --outcome succeeded` bị chặn, kèm lời nhắc chạy lại và dán kết quả. Qua được khi đã chạy một lệnh kiểm tra, khi báo `--outcome failed`, hoặc khi báo cáo ghi lý do "không có test: …". Worker không phải Claude (Codex, Cursor…) không nạp plugin nên không bị ép.
+- **Có bằng chứng mới được báo xong:** worker coder (Claude) đã sửa file (bằng tool sửa hoặc lệnh shell ghi file như `sed -i`, `>`, `Set-Content`) mà chưa chạy build / lint / test nào sau lần sửa cuối thì lệnh báo xong `worker_done --outcome succeeded` (qua Bash hay PowerShell) bị chặn, kèm lời nhắc chạy lại và dán kết quả. Lệnh `orca` (vd `orca orchestration check`) không tính là kiểm tra, trừ `orca plugin test | validate`. Báo cáo phải ghi nguyên văn lệnh kiểm tra đã chạy, kết quả của nó (số pass / fail hoặc exit code) và dòng tổng của `git diff --stat` ("N files changed"). Qua được khi đủ những thứ đó, khi báo `--outcome failed`, hoặc khi báo cáo ghi lý do "không có test: …" kèm `git diff --stat`. Báo cáo gửi qua file (`--body-file <path>`, `$(cat <path>)`, `Get-Content <path>`) được đọc và áp cùng luật; file không đọc được thì bị từ chối. Worker không phải Claude (Codex, Cursor…) không nạp plugin nên không bị ép.
 
 ## Học từ lỗi
 Reviewer và tester ghi "bài học" khi gặp một *loại* lỗi mà một dòng luật của repo có thể ngăn được (không phải sơ ý một
 lần). Lúc nghiệm thu, orchestrator gom lại, bỏ những bài đã có luật, tra `.agents/lessons.md` xem đã gặp mấy lần, rồi đề
 xuất **tối đa 2 dòng**, mỗi dòng ghi rõ câu luật và file nó thuộc về (AGENTS.md, `.claude/rules/…`, `.agents/skills/…`,
-`notes` trong team.json). **Chỉ ghi khi bạn đồng ý**, không tự commit. Mọi bài học đã đề xuất (thêm hay từ chối) được ghi
-vào `.agents/lessons.md`, nên bài bị từ chối mà lặp lại sẽ được nêu kèm số lần gặp.
+`notes` trong team.json). Lỗi đã gặp từ 2 lần thì không đề xuất thêm chữ nữa mà phải là thứ máy ép được (một test, luật
+lint, hook, luật trong script kiểm tra, hoặc case eval), nêu rõ file thêm / sửa; lỗi reviewer bỏ sót thì kèm cách tái hiện nó:
+case eval nếu repo có thư mục eval, không thì một test thường (case eval chỉ bắt buộc trong `evals/` của super-agents). **Chỉ ghi khi bạn đồng ý** (một câu hỏi thường, ở mọi chế độ), không tự commit. Mọi
+bài học đã đề xuất (thêm hay từ chối) được ghi vào `.agents/lessons.md`, nên bài bị từ chối mà lặp lại sẽ được nêu kèm số
+lần gặp.
 
 ## Đo hành vi các vai (eval)
+Bộ đo reviewer và skeptic (10 case review, 2 case skeptic, grader bắt lỗi / báo nhầm / có `file:dòng` + cách tái hiện / skeptic loại đúng) và số đo baseline: [evals/README.md](evals/README.md).
+
 Thư mục `evals/` chứa các trường hợp đo bằng `claude plugin eval`: mỗi trường hợp là một diff có lỗi cài sẵn (hoặc sạch, để đo báo nhầm), chạy `/super-agents:review here`, rồi chấm xem review có bắt đúng lỗi, có mở reviewer, có tự sửa file không; riêng `plan-here` chạy `/super-agents:dev plan here` với planner `haiku` trong team.json, chấm xem có mở subagent planner đúng model, kế hoạch có file thật, tiêu chí test được, trạng thái chờ duyệt, có dừng hỏi duyệt và không sửa code. Mỗi lần sửa `skills/dev/**` thì chạy lại, điểm không được tụt:
 
 ```
@@ -135,7 +140,7 @@ tiếng Anh đều được hiểu ("sửa 1, 3" / "fix 1, 3", "không sửa" / 
 | `/super-agents:audit [here] [thư mục …]` | Rà chất lượng cả repo (hoặc các thư mục): lỗi, bảo mật, chỗ hỏng khi tải lớn, code rủi ro thiếu test, chỗ chậm, code nên xoá / gộp / tách. Tối đa 3 reviewer chia phần (Claude có ponytail chạy `/ponytail:ponytail-audit` trước), skeptic phản biện lỗi chặn; báo cáo lưu `.agents/audits/<ngày>-<tên>.md`, hỏi sửa mục nào, không tự sửa. Lối tắt của `/super-agents:dev audit`; `here` chạy gọn trong tab, khoá sửa file như `review here` |
 | `/super-agents:design [here] system \| <ticket>` | Designer lo UI / UX. `system`: dựng design system từ code đang có (token, danh mục component, chỗ lệch nhau) vào `.agents/design/system.md` + `tokens.json`. Ticket: thiết kế mọi màn và trạng thái (loading, rỗng, lỗi, chữ dài), luồng, đường Back, focus / D-pad, chỉ dùng token / component của design system; lên Figma khi có `design.figma`, không thì `<plan>.design.html` cạnh file plan. Dừng cho bạn duyệt, không code. Lối tắt của `/super-agents:dev design`. Trong `/dev`, ticket giao diện chưa có thiết kế thì designer tự làm bước này, thêm mục UI / UX vào plan và soát ảnh tester chụp sau test; `no-design` để bỏ |
 | `/super-agents:ops setup | deploy <env> | check [env]` | Devops lo môi trường: dựng hạ tầng khi chưa có (Dockerfile, compose, Caddy với HTTPS miễn phí, `deploy.sh` / `rollback.sh`, cảnh báo Telegram; trên VPS: Docker, firewall, SSH chỉ bằng key), deploy client side (rsync, đổi symlink) hoặc server side (image qua `docker save | zstd | ssh`, blue-green không gián đoạn), rollback, kiểm health / bảo mật / cảnh báo. **Hook chặn** mọi lệnh deploy, rollback và lệnh sửa server tới khi chính bạn gõ "deploy <env>" / "rollback <env>" / "setup <env>" trong tab đó, chỉ cho lượt đó. Lối tắt của `/super-agents:dev ops` |
-| `/super-agents:debug [here] <lỗi / ticket>` | Sửa lỗi có phương pháp: tái hiện + thu log → tối đa 3 giả thuyết, mỗi researcher kiểm một → báo nguyên nhân gốc (`file:line`, bằng chứng) → **bạn duyệt** → coder viết test đỏ trước rồi sửa → review, test. Sửa 3 lần không được thì dừng hỏi. `here` khoá sửa file tới khi bạn trả lời "sửa …" |
+| `/super-agents:debug [here] <lỗi / ticket>` | Sửa lỗi có phương pháp: tái hiện + thu log → tối đa 3 giả thuyết, mỗi researcher kiểm một → báo nguyên nhân gốc (`file:line`, bằng chứng) → **bạn duyệt** → coder viết test đỏ trước rồi sửa → review, test. Sửa tối đa 2 vòng, quá thì dừng hỏi. `here` khoá sửa file tới khi bạn trả lời "sửa …" |
 | `/super-agents:dev status` | Bảng worker đang làm / rảnh / chờ |
 | `/super-agents:setup` | Cài nốt phần máy này còn thiếu (panel Agent Office trong Orca, skill orchestration, bản cho Codex; tuỳ chọn graphify, giọng đọc VieNeu-TTS), hỏi trước từng bước |
 
@@ -231,7 +236,7 @@ Agent Office trong Orca. Nút **Hướng dẫn** dưới văn phòng mở phần
 pane `/office` lẫn panel trong Orca).
 
 Mã ở `hooks/` (`register.tsx`, `agents.ts`, `office-svg.ts`), kiểu ở `types/`, test ở `tests/`:
-`claude plugin validate .` và `claude plugin test .`.
+`claude plugin validate .` và `claude plugin test .`. Luật harness trong skill (vòng sửa tối đa 2, duyệt bằng câu hỏi thường, deps của Orca chỉ khi có phần chạy tuần tự): `node scripts/check-skills.mjs`, `release.mjs` chạy nó trước khi phát hành.
 
 Thêm / đổi lệnh thì sửa cả hai bản hướng dẫn, mỗi bản đủ vi + en: `hooks/help.ts` (pane `/office`) và
 `office/shared/i18n.js` (panel Orca), cùng bảng lệnh trong `README.md` / `README.en.md`.
