@@ -71,8 +71,9 @@ one-off slip). At acceptance the orchestrator gathers them, drops those a rule a
 `.agents/lessons.md` for how often they came up, and proposes **at most 2 lines**, each with the exact rule and the file
 it belongs in (AGENTS.md, `.claude/rules/…`, `.agents/skills/…`, `notes` in team.json). A mistake seen 2 times or more
 gets no more words: the proposal is a machine check (a test, a lint rule, a hook, a rule in a check script, or an eval
-case) with the files it adds or changes; a bug the reviewer missed also gets an eval case that reproduces it. **Added
-only on your yes** (worker mode: an Orca gate; `here`: a plain question), never committed by it. Every lesson offered (added or declined) is logged in `.agents/lessons.md`, so a declined one
+case) with the files it adds or changes; a bug the reviewer missed also gets a reproduction: an eval case when the repo has an eval folder, else a plain test
+(an eval case is required only in super-agents' own `evals/`). **Added only on your yes** (a plain question, in every
+mode), never committed by it. Every lesson offered (added or declined) is logged in `.agents/lessons.md`, so a declined one
 that comes back is offered again with its count.
 
 ## Measuring the roles (eval)
@@ -235,7 +236,7 @@ Agent Office panel in Orca. The **Guide** button under the office opens an expla
 `/office` pane and the panel in Orca).
 
 Code is in `hooks/` (`register.tsx`, `agents.ts`, `office-svg.ts`), types in `types/`, tests in `tests/`:
-`claude plugin validate .` and `claude plugin test .`. The skill's harness rules (at most 2 fix rounds, Orca gates and deps): `node scripts/check-skills.mjs`, which `release.mjs` runs before releasing.
+`claude plugin validate .` and `claude plugin test .`. The skill's harness rules (at most 2 fix rounds, approval as a plain question, Orca deps only for sequential parts): `node scripts/check-skills.mjs`, which `release.mjs` runs before releasing.
 
 When you add or change a command, update both guides, each in vi + en: `hooks/help.ts` (the `/office` pane) and
 `office/shared/i18n.js` (the Orca panel), plus the command tables in `README.md` / `README.en.md`.

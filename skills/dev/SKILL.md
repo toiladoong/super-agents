@@ -138,14 +138,15 @@ The ticket argument is a key (e.g. `SG-30200`), a link (Jira, Figma…) or a tex
    - **Ask the user to approve** before moving to step 2 (this also approves the local commits in step 2 if the plan has
      sequential parts, and the step 0.5 design: its link / design file goes with the plan); then set the status to
      `đã duyệt` / `approved`. A change to the design sends the plan back to the planner for the parts it touches.
-     With workers the approval is an Orca gate that holds every coder task ("Run, gates and dependencies").
+     In every mode the approval is a plain question that ends the turn; no coder starts before the user approves
+     ("Approval, run and dependencies").
 2. **Code**: per the run plan. One `coder` worker per part, one worktree each:
    `--worktree new-child --name <ticket>-<part> --base-branch <base>` (see "Base branch"). The coder's
    spec names the base; a coder who finds its worktree on another branch (the ticket's folders missing) stops and says
    so before editing.
    - A dependent part starts only when the part it needs has **passed review and test (PASS)** — "coder reports done"
-     is not enough. Orca holds this: the dependent part's task depends on the needed part's `pass` task ("Run, gates
-     and dependencies"). At PASS the orchestrator **commits locally** on that part's branch (no push, no merge; the user
+     is not enough. Orca holds this: the dependent part's task depends on the needed part's `pass` task ("Approval,
+     run and dependencies"). At PASS the orchestrator **commits locally** on that part's branch (no push, no merge; the user
      approved this with the run plan in step 1), completes the `pass` task, then starts the dependent part's task with
      its worktree from that branch (`--base-branch <branch>`).
    - The coder runs build / lint / unit tests itself; it does not use resources reserved for the tester (dev server,
@@ -258,14 +259,14 @@ run, an audit or a debug):
      a machine check — a test that fails on the mistake, a lint rule, a hook, a rule in a check script (in
      super-agents itself `scripts/check-skills.mjs`), or an eval case — named by the file it adds or changes, with
      its content (the test / rule / case itself, not a description of it).
-   - **A bug the reviewer missed** (found later by the tester, the user or production): also an **eval case**
-     that reproduces the miss — the diff with the bug, the code after it, and a `finds-it` grader — in the repo's
-     eval folder, or in super-agents' `evals/` when the miss is the reviewer role's own, so the next change of the
-     role is measured on it.
-5. **Approval before writing anything:** with workers, a task `lessons · <name>` (no worker) and `gate-create --task
-   <its id> --question "<the proposals>" --options '["add all","pick","none"]'`, resolved only with the user's answer
-   ("Run, gates and dependencies"); in a `here` run, a plain question that ends the turn. No file is written, no line
-   added, before that answer; never commit it (the user does).
+   - **A bug the reviewer missed** (found later by the tester, the user or production): an **eval case** that
+     reproduces it is required only in super-agents' `evals/`, when the miss is the reviewer role's own (the diff
+     with the bug, the code after it, and a `finds-it` grader), so the next change of the role is measured on it. In
+     the user's repo it is optional: the repo has an eval folder → propose an eval case there; none → propose a plain
+     test that reproduces the bug.
+5. **Approval before writing anything:** a plain question to the user with the proposals (add all / pick / none)
+   that ends the turn, in every mode: no Orca gate, no task. No file is written, no line added, before that answer;
+   never commit it (the user does).
 6. After the answer, log every lesson offered in `.agents/lessons.md` — date, ticket, the proposal (rule line or the
    files of the check), added / declined — so a declined one that comes back is offered again with its count, and an
    added one is not offered twice.
@@ -304,35 +305,33 @@ with the reason for each sequential point.
   The count lives in the plan file, not in your memory: before each send, read the plan's `Vòng sửa` / `Fix rounds`
   table (`part · round · issues sent · result`) and add the new row; a run with no plan file (`/dev review`, debug)
   creates `.agents/plans/<name>.md` holding only that table. The part already has 2 rows → **no third send**: stop and
-  escalate to the user with the issues still open and their evidence (with workers an Orca gate, see "Run, gates and
-  dependencies"; in a `here` run a plain question that ends the turn). A round the user grants gets its row too.
+  escalate to the user with the issues still open and their evidence, a plain question that ends the turn (see
+  "Approval, run and dependencies"). A round the user grants gets its row too.
 - Stop earlier when **there is no more progress**: issues do not narrow, only get renamed, agents get swapped,
   unrelated green tests get added → stop, tell the user with evidence.
 - The same limit holds for every fix loop: the design check's findings (step 4), `/dev review`, the `here` runs and
   the fix after `/dev debug`.
 
-## Run, gates and dependencies (worker mode)
-The stop points and the order of the parts are held by Orca, not by the orchestrator's memory (`orca orchestration
+## Approval, run and dependencies (worker mode)
+The stop points are plain questions to the user; Orca holds only the order of sequential parts (`orca orchestration
 <command> --help` gives the flags):
-- **Run:** before the first worker, `orca orchestration run-create --objective "<name>"`.
-- **Tasks:** once the plan is checked, one task per work part, `task-create --task-title "coder · <name> <part>"
-  --spec-file <the coder's spec> --deps '["<id>","<id>"]'` (a JSON array of task ids, never a comma list), and per
-  part one `pass · <name> <part>` task with no worker. Each
-  coder task depends on the approval task; a dependent part's also on the `pass` task of every part it needs (the run
-  plan's sequential points).
-- **Plan approval:** `task-create --task-title "approval · <name>" --spec "plan approval, no worker"`, then
-  `gate-create --task <approval id> --question "Duyệt kế hoạch <plan file>?" --options '["approve","change"]'` and
-  ask the user. Only on the user's approval: `gate-resolve --id <gate id> --resolution approve` and `task-update --id
-  <approval id> --status completed`. A change → back to the planner, the gate stays.
-- **Starting parts:** only the `coder ·` tasks that `task-list --ready` shows, each with `worker-start --task <id> …`
-  (never `--spec` for a part: it would make a task outside the graph). The `approval`, `pass` and `lessons` tasks have
-  no worker: never start one, they are completed with `task-update` only. A part reaches PASS → `task-update --id <its pass task> --status
-  completed` after the local commit of step 2; its dependents become ready.
-- **Escalation after 2 fix rounds:** `gate-create --task <the part's pass task> --question "<issues still open after
-  2 rounds, with evidence>" --options '["stop","one more round","re-plan"]'`, tell the user, and send nothing more to
-  that coder until the gate is resolved with the user's answer.
-- **`here` runs** have no Orca tasks: the same limits through the plan file, approval and escalation asked as a plain
-  question that ends the turn.
+- **Plan approval:** ask the user a plain question ("Duyệt kế hoạch <plan file>?") and end the turn, as in a `here`
+  run: no Orca gate, no approval task. No coder starts before the user approves. A change → back to the planner, then
+  ask again.
+- **Parts that wait on nothing** (a one-part ticket, or parts the run plan runs in parallel): start each coder
+  directly, `worker-start --task-title "coder · <name> <part>" --spec-file <the coder's spec> …`: no run, no task.
+- **Sequential parts** (part B needs part A's result: the run plan has a sequential point): Orca holds the order, for
+  every part of that plan. Before the first coder, `orca orchestration run-create --objective "<name>"`; then one task
+  per part, `task-create --task-title "coder · <name> <part>" --spec-file <the coder's spec> --deps '["<id>","<id>"]'`
+  (a JSON array of task ids, never a comma list: the `pass` tasks of the parts it needs), and per needed part one
+  `pass · <name> <part>` task with no worker. Start only the `coder ·` tasks that `task-list --ready` shows, each with
+  `worker-start --task <id> …` (never `--spec` for such a part: it would make a task outside the graph). A `pass` task
+  has no worker: never start one. A part reaches PASS → `task-update --id <its pass task> --status completed` after
+  the local commit of step 2; its dependents become ready.
+- **Escalation after 2 fix rounds:** a plain question to the user with the issues still open after 2 rounds and their
+  evidence (stop / one more round / re-plan) that ends the turn; send nothing more to that coder before the answer.
+- **`here` runs** have no Orca run or tasks: the same limits through the plan file, every stop a plain question that
+  ends the turn.
 
 ## The spec sent to a worker must have
 - Read its role file (absolute path) and the relevant `notes` part.

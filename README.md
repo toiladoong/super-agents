@@ -69,8 +69,8 @@ Reviewer và tester ghi "bài học" khi gặp một *loại* lỗi mà một d�
 lần). Lúc nghiệm thu, orchestrator gom lại, bỏ những bài đã có luật, tra `.agents/lessons.md` xem đã gặp mấy lần, rồi đề
 xuất **tối đa 2 dòng**, mỗi dòng ghi rõ câu luật và file nó thuộc về (AGENTS.md, `.claude/rules/…`, `.agents/skills/…`,
 `notes` trong team.json). Lỗi đã gặp từ 2 lần thì không đề xuất thêm chữ nữa mà phải là thứ máy ép được (một test, luật
-lint, hook, luật trong script kiểm tra, hoặc case eval), nêu rõ file thêm / sửa; lỗi reviewer bỏ sót thì kèm một case eval
-tái hiện nó. **Chỉ ghi khi bạn đồng ý** (chế độ worker: một gate của Orca; `here`: câu hỏi thường), không tự commit. Mọi
+lint, hook, luật trong script kiểm tra, hoặc case eval), nêu rõ file thêm / sửa; lỗi reviewer bỏ sót thì kèm cách tái hiện nó:
+case eval nếu repo có thư mục eval, không thì một test thường (case eval chỉ bắt buộc trong `evals/` của super-agents). **Chỉ ghi khi bạn đồng ý** (một câu hỏi thường, ở mọi chế độ), không tự commit. Mọi
 bài học đã đề xuất (thêm hay từ chối) được ghi vào `.agents/lessons.md`, nên bài bị từ chối mà lặp lại sẽ được nêu kèm số
 lần gặp.
 
@@ -236,7 +236,7 @@ Agent Office trong Orca. Nút **Hướng dẫn** dưới văn phòng mở phần
 pane `/office` lẫn panel trong Orca).
 
 Mã ở `hooks/` (`register.tsx`, `agents.ts`, `office-svg.ts`), kiểu ở `types/`, test ở `tests/`:
-`claude plugin validate .` và `claude plugin test .`. Luật harness trong skill (vòng sửa tối đa 2, gate và deps của Orca): `node scripts/check-skills.mjs`, `release.mjs` chạy nó trước khi phát hành.
+`claude plugin validate .` và `claude plugin test .`. Luật harness trong skill (vòng sửa tối đa 2, duyệt bằng câu hỏi thường, deps của Orca chỉ khi có phần chạy tuần tự): `node scripts/check-skills.mjs`, `release.mjs` chạy nó trước khi phát hành.
 
 Thêm / đổi lệnh thì sửa cả hai bản hướng dẫn, mỗi bản đủ vi + en: `hooks/help.ts` (pane `/office`) và
 `office/shared/i18n.js` (panel Orca), cùng bảng lệnh trong `README.md` / `README.en.md`.
