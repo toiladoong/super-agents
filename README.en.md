@@ -173,7 +173,7 @@ Copy `skills/dev/team.default.json` to `<repo>/.agents/team.json` then edit:
 - `notes`: the repo's own rules; the orchestrator copies them into the worker's spec.
 - `design` (optional): `{ "system": ".agents/design/system.md", "figma": "<Figma file link>" }` — the repo's design system (a token / docs file or a Figma library) and the Figma file the designer may draw a ticket's design in. Empty → the designer looks for the design system in the repo and designs tickets as an HTML mockup.
 - `ops` (optional): the environments devops sets up and deploys, e.g. `{ "targets": { "production": { "host": "deploy@<ip>", "path": "/opt/<app>", "domain": "example.com", "mode": "server", "method": "save-ssh", "zeroDowntime": "blue-green" } }, "infraFiles": ["Dockerfile", "docker-compose.yml", "Caddyfile"] }`. `mode`: `static` (client side) / `server` (SSR). `method`: `save-ssh` / `registry` / `rsync`. `zeroDowntime`: `blue-green` / `retry` / `off`. No secrets here: they stay in the server's `.env`. `/ops setup` fills it in.
-- `reviewRules` (optional): review rules per path, glob → rule files, e.g. `{ "webApp/**": [".agents/skills/web/SKILL.md"] }`;
+- `reviewRules` (optional): review rules per path, glob → rule files, e.g. `{ "web/**": [".agents/skills/web/SKILL.md"] }`;
   each reviewer gets only the rule files matching the files it reviews. `"**": [".agents/review-precedents.md"]` is the
   **precedents** file: one line per past bug that read as fine at first, read in every review; the reviewer's lessons propose additions.
 

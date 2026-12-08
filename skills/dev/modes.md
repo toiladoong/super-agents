@@ -54,7 +54,7 @@ look there before planning, never let the planner write over it unasked): read t
 commit has changed a lot, re-check that the files expected to change are still right. Status `đã duyệt` / `approved` →
 ask the user one confirmation question ("follow this plan?") then go to step 2; `chờ duyệt` / `pending` → approve as in
 step 1; `đã làm` / `done` → that plan was carried out already: ask whether to plan anew or follow it again;
-anew → first rename the old file with the date before `.md` (`SG-1.md` → `SG-1.2026-12-01.md`, then `-2`, `-3`
+anew → first rename the old file with the date before `.md` (`ABC-1.md` → `ABC-1.2026-12-01.md`, then `-2`, `-3`
 when that name is taken; it keeps that run's rulings), then the planner writes a new one.
 
 ## Design only: `/dev design [here] system | <ticket>`
@@ -148,7 +148,7 @@ without tests, slow paths, and what to delete / merge / split. **Fix nothing in 
   each other together; otherwise count the tracked files per top-level folder (`git ls-files`), then group the folders into at most 3 parts
   of similar size, keeping the shared code (per `notes`) with its main users. Under ~200 files → one part. A part still
   over ~300 files is split again by its subfolders; if that needs more than 3 parts, stop and ask the user to narrow the
-  scope (e.g. `/dev audit webApp/`) or to run the groups one after another — never give one reviewer a part it cannot
+  scope (e.g. `/dev audit web/`) or to run the groups one after another — never give one reviewer a part it cannot
   read in full. One `reviewer` worker per part on `--worktree current` (read-only), task title
   `reviewer · audit <part>`.
 - **Each reviewer:** per the "Audit" section of `roles/reviewer.md` — Claude with the ponytail plugin runs

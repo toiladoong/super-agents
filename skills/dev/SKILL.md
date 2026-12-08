@@ -36,8 +36,8 @@ in `SKILL_DIR/modes.md`.
 
   `--effort` only with an `orchestrator.model` and when team.json's `effort` is not `off`.
   The arguments as `/dev` gets them: what the user typed after `/dev`; from a shortcut skill, its mode first —
-  `/review SG-1` → `review SG-1`, `/audit webApp/` → `audit webApp/`, `/research idea X` → `research idea X`, `/debug X` → `debug X`, `/design system` → `design system`, `/ops check` → `ops check`. Without the mode word the orchestrator would take
-  `SG-1` / `webApp/` for a new ticket and start coding.
+  `/review ABC-1` → `review ABC-1`, `/audit web/` → `audit web/`, `/research idea X` → `research idea X`, `/debug X` → `debug X`, `/design system` → `design system`, `/ops check` → `ops check`. Without the mode word the orchestrator would take
+  `ABC-1` / `web/` for a new ticket and start coding.
 
   Tell the user: discussion, spec approval and acceptance happen in the orchestrator tab. If the user says "be the
   orchestrator here" → skip this, you are the orchestrator.
@@ -53,7 +53,7 @@ Read `.agents/team.json` at the repo root; if missing, use `SKILL_DIR/team.defau
 - `notes`: the repo's own rules (shared folders, resources only the tester uses, skills to read...). The orchestrator
   reads and applies them when splitting work, copying the relevant part into each worker's spec.
 - `reviewRules` (optional): review rules per path, glob → rule files (paths from the repo root), e.g.
-  `{ "webApp/**": [".agents/skills/web/SKILL.md"], "shared/**/core2/**": [".claude/rules/core2-data-layer.md"] }`. Each
+  `{ "web/**": [".agents/skills/web/SKILL.md"], "shared/**/data/**": [".claude/rules/data-layer.md"] }`. Each
   reviewer's spec lists the rule files whose globs match its changed files, to read before reviewing. `"**"` →
   the repo's **review precedents** file (e.g. `.agents/review-precedents.md`): past bugs that read as fine at first,
   one line each as the case to check; read in every review, fed by the reviewer's lessons.
@@ -84,25 +84,25 @@ orca orchestration worker-start --agent <agent> [--model <model>] [--effort <lev
 **Base branch (every mode).** Before the first worker, note the run's **base**: the branch checked out where the run
 starts (`git branch --show-current`; detached → `git rev-parse HEAD`). `--worktree new-child` always comes with
 `--base-branch <base>` (or the branch a part depends on): without it Orca branches from the repo's default branch (e.g.
-`master`), which may not even have the app (`webApp/` lives on `web/develop`). Before creating, `orca worktree list`: a
+`master`), which may not even have the app (`web/` lives on `develop`). Before creating, `orca worktree list`: a
 worktree with the same name already exists → ask the user to remove it (`orca worktree rm`) or pick another name; never
 reuse it. Uncommitted changes are not in a new worktree: related ones → tell the user to commit first, or use
 `/dev review`.
 
-e.g. `--task-title "reviewer · SG-30189 UI"`, `"skeptic · SG-30189"`, `"coder · SG-30189 api"` — every task, also the next
-round given to a reused worker (`worker-start --terminal …`): `"tester · SG-30192 round 13"`, not `"Round 13: …"`. The orchestrator names
+e.g. `--task-title "reviewer · ABC-123 UI"`, `"skeptic · ABC-123"`, `"coder · ABC-123 api"` — every task, also the next
+round given to a reused worker (`worker-start --terminal …`): `"tester · ABC-124 round 13"`, not `"Round 13: …"`. The orchestrator names
 its own tab first thing, before the spec: `orca chat rename --name "orchestrator · <name>"` (in a terminal tab:
 `orca terminal rename --title "orchestrator · <name>"`). Roles and their titles: `researcher`, `designer`, `planner`, `coder`, `reviewer`,
 `skeptic` (a reviewer worker refuting issues), `tester`, `devops` — never "review" / "fix" / the ticket key in front.
 
 ## Ticket
-The ticket argument is a key (e.g. `SG-30200`), a link (Jira, Figma…) or a text description.
+The ticket argument is a key (e.g. `ABC-125`), a link (Jira, Figma…) or a text description.
 - **Use it only if it can really be read:** for a key / link, read the content with the available tools (Jira, Figma
   skill / connector…). Cannot read it (no tool, not logged in, error) → **stop, tell the user** and ask for a
   description or access; do not guess the requirements from the ticket key. A text description is used directly as the
   requirements.
 - **Name from the ticket** (file `.agents/plans/<name>.md`, worktree `<name>-<part>`, worker task titles `<role> · <name> <part>`): for
-  a ticket key use the key (`SG-30200`); for a link / description shorten it: strip diacritics (e.g. Vietnamese),
+  a ticket key use the key (`ABC-125`); for a link / description shorten it: strip diacritics (e.g. Vietnamese),
   lowercase, keep only `a-z 0-9` and `-`, other characters become `-`, collapse consecutive `-`, at most 40 characters
   (e.g. "Add Sports tab to Header" → `add-sports-tab-to-header`; "Thêm tab Thể thao" → `them-tab-the-thao`).
   Use **the same name** everywhere within one run.
@@ -117,7 +117,7 @@ The ticket argument is a key (e.g. `SG-30200`), a link (Jira, Figma…) or a tex
    no design file yet) → **one `designer` worker** designs it first (`roles/designer.md`, "design", `--worktree
    current`, task title `designer · <name>`), given the ticket's content, `design.system` / `design.figma` and the
    design file's path. The **design file** is the plan file with `.design.html` for `.md`
-   (`.agents/plans/SG-1.design.html`); where `notes` give each plan its own folder (`…/plan.md`), `design.html` in that
+   (`.agents/plans/ABC-1.design.html`); where `notes` give each plan its own folder (`…/plan.md`), `design.html` in that
    folder. No design system found → it designs on what the code has, and the summary suggests
    `/dev design system`. The planner then plans from that design; the user approves both together in step 1.
 1. **Spec** (the plan file is `.agents/plans/<name>.md`, or where the repo's `notes` put plans; when it already exists,
@@ -261,7 +261,9 @@ run, an audit or a debug):
      its content (the test / rule / case itself, not a description of it).
    - **A bug the reviewer missed** (found later by the tester, the user or production): an **eval case** that
      reproduces it is required only in super-agents' `evals/`, when the miss is the reviewer role's own (the diff
-     with the bug, the code after it, and a `finds-it` grader), so the next change of the role is measured on it. In
+     with the bug, the code after it, and a `finds-it` grader), so the next change of the role is measured on it. That
+     case is a **self-built diff** of the same kind of bug: never copy the project's code, ticket key, names, paths or
+     other details of the user's project into super-agents. In
      the user's repo it is optional: the repo has an eval folder → propose an eval case there; none → propose a plain
      test that reproduces the bug.
 5. **Approval before writing anything:** a plain question to the user with the proposals (add all / pick / none)

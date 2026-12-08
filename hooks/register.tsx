@@ -36,7 +36,7 @@ let pollTimer: Timer | undefined
 const loopKey = (agentId: string | undefined) => agentId ?? MAIN_KEY
 
 // The repo's `language` in .agents/team.json (Vietnamese when there is none). A session opened in a sub-folder
-// (e.g. webApp/) still finds the repo's file up to two levels above.
+// (e.g. web/) still finds the repo's file up to two levels above.
 async function readTeamJson($: EngineInterface): Promise<string | null> {
   for (const path of [TEAM_FILE, `../${TEAM_FILE}`, `../../${TEAM_FILE}`]) {
     const teamJson = await $.fs.read(path).catch(() => null)
