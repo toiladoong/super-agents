@@ -11,7 +11,7 @@ export type EvidenceGuard = {
   hasEdited: boolean
   checks: string[] // the checks run since the last edit, as `checkOf` gives them
   // The files edited since the last check ('' when not known), and what held before them: editing only the report file
-  // itself or files outside the worktree is no code edit (`withoutReportEdits`).
+  // itself is no code edit (`withoutReportEdits`).
   edits: string[]
   before: { hasEdited: boolean; checks: string[] } | null
 }
@@ -182,9 +182,10 @@ const inWorktree = (path: string, root: string | null) => {
   return ABSOLUTE.test(file) || root === null ? file : `${root}/${file}`
 }
 
-// The state as it was before the edits since the last check, when each of them wrote the report file itself or a file
-// outside the worktree (`root`): writing the report after the checks is no code edit.
-// shortcut: a relative path is taken from the worktree root, not the shell's cd; `..` is not resolved.
+// The state as it was before the edits since the last check, when each of them wrote the report file itself: writing
+// the report after the checks is no code edit. Only that file: `root` ($.session.root()) is where the session started,
+// maybe a folder inside the worktree, so a file outside it can still be code. `root` only places a relative path.
+// shortcut: a relative path is taken from the session folder, not the shell's cd; `..` is not resolved.
 export function withoutReportEdits(state: EvidenceGuard, reportPath: string | null, root?: string): EvidenceGuard {
   const edits = state.edits ?? []
   if (edits.length === 0 || !state.before) return state
@@ -193,7 +194,7 @@ export function withoutReportEdits(state: EvidenceGuard, reportPath: string | nu
   const isNoCodeEdit = (path: string) => {
     if (!path) return false
     const file = inWorktree(path, top)
-    return file === report || (top !== null && ABSOLUTE.test(file) && !file.startsWith(`${top}/`))
+    return file === report
   }
   if (!edits.every(isNoCodeEdit)) return state
   return { ...state, hasEdited: state.before.hasEdited, checks: [...state.before.checks, ...(state.checks ?? [])], edits: [], before: null }

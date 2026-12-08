@@ -162,7 +162,7 @@ export const register: Register = (on) => {
     on('tool.call', { tool }, async ($, e, next) => {
       const command = String((e as { command?: unknown }).command ?? '')
       // A report sent from a file (--body-file, $(cat …), Get-Content …) is read and held to the same rules.
-      // The worktree, to tell the report file and files outside it from code edits.
+      // The session folder, to place a relative report path (writing the report file is no code edit).
       const root = isSuccessReport(command) ? await Promise.resolve().then(() => $.session.root()).catch(() => undefined) : undefined
       const reason = await refusalReading(await read($, evidenceGuard), command, (path) => $.fs.read(path), root)
       if (reason) return { deny: reason }

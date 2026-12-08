@@ -191,18 +191,16 @@ const reads = (path: string) => async (asked: string) => {
   return GOOD_REPORT
 }
 
-test('writing the report file itself, or a file outside the worktree, is no code edit', async () => {
+test('writing the report file itself is no code edit', async () => {
   const checked = afterCommand(afterEdit(afterPrompt(NO_WORKER, TASK), 'E:/w/src/a.ts'), 'pnpm test')
   // Written by the Write tool, then sent by --body-file (relative to the worktree, or absolute).
   const written = afterEdit(checked, 'E:/w/report.md')
   expect(await refusalReading(written, `${SEND} --body-file report.md`, reads('report.md'), 'E:/w')).toBeNull()
   const windows = String.raw`E:\w\report.md`
   expect(await refusalReading(written, `${SEND} --body-file ${windows}`, reads(windows), String.raw`E:\w`)).toBeNull()
-  // Written by cat > file <<EOF, outside the worktree.
+  // Written by cat > file <<EOF, outside the session folder.
   const catted = afterCommand(checked, `cat > C:/tmp/report.md <<'EOF'\n${GOOD_REPORT}EOF`)
   expect(await refusalReading(catted, `${SEND} --body-file C:/tmp/report.md`, reads('C:/tmp/report.md'), 'E:/w')).toBeNull()
-  // A note outside the worktree, with the report in the command.
-  expect(await refusalReading(afterEdit(checked, 'C:/notes/n.md'), DONE, noFile, 'E:/w')).toBeNull()
   // A code edit before the report is still an edit with no check since.
   const codeThenReport = afterEdit(afterEdit(checked, 'E:/w/src/a.ts'), 'E:/w/report.md')
   expect(await refusalReading(codeThenReport, `${SEND} --body-file report.md`, reads('report.md'), 'E:/w')).toBe(EVIDENCE_DENY_REASON)
@@ -274,4 +272,14 @@ test('a report read from stdin that is refused says to send it by --body-file', 
   }
   // Written in the command: no hint.
   expect(await refusalReading(checked, BARE, noFile)).toBe(REPORT_DENY_REASON)
+})
+
+// Round 3: $.session.root() is where the session started, which may be a folder inside the worktree.
+test('a session started in a subfolder still counts an edit above it', async () => {
+  const coder = afterPrompt(NO_WORKER, TASK)
+  const edited = afterEdit(coder, 'E:/Work/Git/super-agents/hooks/evidence-guard.ts')
+  const send = `${SEND} --body "done"`
+  expect(await refusalReading(edited, send, noFile, 'E:/Work/Git/super-agents/skills/dev')).toBe(EVIDENCE_DENY_REASON)
+  const checked = afterCommand(coder, 'pnpm test')
+  expect(await refusalReading(afterEdit(checked, 'C:/notes/n.md'), DONE, noFile, 'E:/w')).toBe(EVIDENCE_DENY_REASON)
 })
