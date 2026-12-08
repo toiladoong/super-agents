@@ -318,13 +318,15 @@ The stop points are plain questions to the user; Orca holds only the order of se
 - **Plan approval:** ask the user a plain question ("Duyệt kế hoạch <plan file>?") and end the turn, as in a `here`
   run: no Orca gate, no approval task. No coder starts before the user approves. A change → back to the planner, then
   ask again.
-- **Parts that wait on nothing** (a one-part ticket, or parts the run plan runs in parallel): start each coder
-  directly, `worker-start --task-title "coder · <name> <part>" --spec-file <the coder's spec> …`: no run, no task.
+- **Parts that wait on nothing** (only when the plan has no sequential point: a one-part ticket, or parts that all
+  run in parallel): start each coder directly,
+  `worker-start --task-title "coder · <name> <part>" --spec-file <the coder's spec> …`: no run, no task.
 - **Sequential parts** (part B needs part A's result: the run plan has a sequential point): Orca holds the order, for
   every part of that plan. Before the first coder, `orca orchestration run-create --objective "<name>"`; then one task
   per part, `task-create --task-title "coder · <name> <part>" --spec-file <the coder's spec> --deps '["<id>","<id>"]'`
-  (a JSON array of task ids, never a comma list: the `pass` tasks of the parts it needs), and per needed part one
-  `pass · <name> <part>` task with no worker. Start only the `coder ·` tasks that `task-list --ready` shows, each with
+  (a JSON array of task ids, never a comma list: the `pass` tasks of the parts it needs; a part that needs none, such
+  as the first, takes no `--deps`), and per needed part one `pass · <name> <part>` task with no worker. Start only
+  the `coder ·` tasks that `task-list --ready` shows, each with
   `worker-start --task <id> …` (never `--spec` for such a part: it would make a task outside the graph). A `pass` task
   has no worker: never start one. A part reaches PASS → `task-update --id <its pass task> --status completed` after
   the local commit of step 2; its dependents become ready.

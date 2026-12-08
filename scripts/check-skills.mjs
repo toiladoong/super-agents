@@ -1,17 +1,25 @@
 // Checks the dev skill still holds the rules the harness relies on: `node scripts/check-skills.mjs [repo root]`.
 // release.mjs runs it before releasing; exit 1 lists each broken rule. It reads the text, so it catches a rule deleted
 // or reworded away, not an orchestrator that ignores it.
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 const root = process.argv[2] ?? join(import.meta.dirname, '..')
+// Every text an orchestrator or a person follows: the dev skill, its modes and roles, the shortcut skills, the READMEs.
+const ALL_TEXTS = [
+  'skills/dev/modes.md',
+  ...readdirSync(join(root, 'skills/dev/roles')).filter((file) => file.endsWith('.md')).map((file) => `skills/dev/roles/${file}`),
+  ...readdirSync(join(root, 'skills'), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => `skills/${entry.name}/SKILL.md`),
+  'README.md',
+  'README.en.md',
+]
 const RULES = [
   // [file, pattern, must it be there?, why]
   ['skills/dev/SKILL.md', /no fixed number of rounds/i, false, 'fix rounds must be bounded'],
   ['skills/dev/SKILL.md', /At most 2 fix rounds per part/, true, 'the 2-round limit of the fix loop'],
   ['skills/dev/SKILL.md', /`Vòng sửa` \/ `Fix rounds`\s+table/, true, 'the round count lives in the plan file'],
   // Stops are plain questions to the user; Orca runs and tasks only for sequential parts.
-  ['skills/dev/SKILL.md', /gate-create|gate-resolve|`approval ·|`lessons ·/, false, 'no Orca gate or approval / lessons task'],
+  ...ALL_TEXTS.map((file) => [file, /gate-create|gate-resolve|orchestration gate\b|`approval ·|`lessons ·/, false, 'no Orca gate or approval / lessons task']),
   ['skills/dev/roles/orchestrator.md', /Orca gate/, false, 'the orchestrator stops with plain questions'],
   ['skills/dev/SKILL.md', /\*\*Plan approval:\*\* ask the user a plain question/, true, 'plan approval is a plain question'],
   ['skills/dev/SKILL.md', /No coder starts before the user approves/, true, 'no coder before the plan is approved'],
