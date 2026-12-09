@@ -16,6 +16,32 @@
       ],
       "releases": [
         {
+          "version": "0.21.1",
+          "commit": "2c2e1b0814e5e65d1c7857d271edcabfae55f044",
+          "contentHash": "fa63ce572aaf41f9141d7498b9c33041c5698920243ba12015c9ff22866ae70f",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.248",
+          "name": "Agent Office",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "Agent Office"
+            },
+            {
+              "kind": "customEditors",
+              "name": "Team",
+              "detail": "team.json, team.default.json"
+            }
+          ],
+          "capabilities": [
+            "agent:read",
+            "workspace:read",
+            "workspace:write",
+            "settings:own",
+            "storage:own"
+          ]
+        },
+        {
           "version": "0.21.0",
           "commit": "dc9a6b918eb457cd357c48cb238c2c689ebb994e",
           "contentHash": "8d5b694d452b70b1aa11373dec95b49a68284ebf0c5154e48cef2b05d29273a3",
