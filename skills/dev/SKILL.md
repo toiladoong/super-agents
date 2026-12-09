@@ -355,12 +355,15 @@ worker started with `--spec` / `--spec-file` has a task id too). Unless stopped,
   plain question that ends the turn (no Orca gate), naming the role, the task, `resetsAt`, the fallback AI and "Orca
   will continue it by itself at <continuesAt>": wait for the reset / move to the fallback / stop. Already waiting on
   the user for another question → add it to that question, not a second one.
-- **Before moving** (also after the user's answer): `orca orchestration worker-show --dispatch <dispatchId>`; the worker
-  is running again (Orca continued it) → do not move it.
-- **Stop:** `orca orchestration worker-stop --dispatch <dispatchId>` (also for a worker already failed: it keeps Orca
-  from continuing it). Go on only when it reports the worker stopped (`state` `stopped` / `failed`, `processAction`
-  `closed_agent_terminal`, or `alreadySettled`); `stop_unknown` or any other error → ask the user and start nothing (two
-  AIs in one worktree).
+- **Before moving** (also after the user's answer): `orca orchestration worker-show --dispatch <dispatchId>`. Orca
+  continued it (`activity=working`, or `lastActivity` later than `continuesAt`: a new turn) → do not move it.
+- **Stop:** `orca orchestration worker-stop --dispatch <dispatchId>`. Go on only when it reports `processAction`
+  `closed_agent_terminal` (the worker was open, now stopped). It reports `alreadySettled` (`processAction` `none`: no
+  terminal was touched, the old agent may still be alive): `state` `succeeded` → read its result, do not move;
+  `abandoned` → ask the user; `failed` / `stopped` → `orca orchestration worker-release --dispatch <dispatchId>` and go
+  on only when it reports `processAction` `closed_agent_terminal` / `closed_exited_terminal` or `state`
+  `already_released` (`release_unknown` / `retained` → ask the user). `stop_unknown` or any other error → ask the user
+  and start nothing (two AIs in one worktree).
 - **Start:** `orca orchestration worker-start --task <taskId> --retry-of <dispatchId> --agent <fallback agent>
   [--model <model>] [--effort <level>]` (`--retry-of` needs `--task`; without `--worktree` it reuses the same
   workspace, so the unfinished code stays). The fallback's agent differs from the old one: pass the fallback entry's
