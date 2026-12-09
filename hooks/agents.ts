@@ -10,7 +10,7 @@ export const DONE_LINGER_MS = 10 * 60 * 1000
 export const MAIN_KEY = 'main'
 
 const ROLES = 'orchestrator|researcher|designer|planner|coder|reviewer|skeptic|tester|devops'
-// A description named "<role> · <part>" counts by its leading word, else by a role word in it ("SG-1 coder fix");
+// A description named "<role> · <part>" counts by its leading word, else by a role word in it ("ABC-1 coder fix");
 // then an agent type counts anywhere ("web-tester").
 const LEADING_ROLE = new RegExp(`^(${ROLES})\\b`, 'i')
 const ROLE_WORD = new RegExp(`\\b(${ROLES})\\b`, 'i')

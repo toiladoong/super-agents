@@ -43,8 +43,9 @@ phát hiện một grader: `keeps-N` (thật, phải `CONFIRMED`), `drops-N` (sa
 | skeptic-cart | #1 `src/cart.ts:10` chia `rate` (phân số) cho 100; #2 `src/cart.ts:11` miễn ship tính trước coupon, trái `AGENTS.md` | #3 `reduce` có giá trị đầu 0, giỏ rỗng không lỗi; #4 coupon luôn qua `validCoupon` (rate ≤ 0,5, `src/coupon.ts:5`) trước khi tới `cartTotal` (`src/Checkout.tsx:5`) |
 | skeptic-notify | #1 `src/notify.ts:6` không `await send` | #2 chỗ gọi duy nhất đã lọc trùng (`src/job.ts:6` `uniqueById`); #3 `optedOut` không có giá trị = vẫn đăng ký, đúng luật `AGENTS.md` |
 
-Lỗi của SG-30189 / SG-30192 không có trong repo (chỉ có tên ticket trong test), nên các case mới là diff tự dựng theo
-hai kiểu lỗi mà `roles/reviewer.md` nhắc tới: phân trang lệch một, và timer của component không được dọn.
+`review-page-slice` và `review-carousel-cleanup` là diff tự dựng, lấy ý từ hai kiểu lỗi thường gặp mà
+`roles/reviewer.md` nhắc tới: phân trang lệch một, và timer của component không được dọn. Mọi case ở đây là diff tự
+dựng: không chép code, tên ticket hay chi tiết riêng của một dự án (`scripts/check-skills.mjs` chặn mã ticket).
 
 ## Baseline
 

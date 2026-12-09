@@ -7,11 +7,11 @@ const NOW = 1_800_000_000_000
 
 test('role: leading word of the description, or anywhere in the agent type', async () => {
   expect(roleOf('reviewer · sửa lỗi coder A')).toBe('reviewer')
-  expect(roleOf('SG-30189 coder fix 9 blocking')).toBe('coder')
-  expect(roleOf('planner · SG-30189')).toBe('planner')
-  expect(roleOf('SG-30189 review UI')).toBe('agent')
+  expect(roleOf('ABC-123 coder fix 9 blocking')).toBe('coder')
+  expect(roleOf('planner · ABC-123')).toBe('planner')
+  expect(roleOf('ABC-123 review UI')).toBe('agent')
   expect(roleOf('Check the header', 'web-tester')).toBe('tester')
-  expect(roleOf('designer · SG-30189')).toBe('designer')
+  expect(roleOf('designer · ABC-123')).toBe('designer')
   expect(roleOf('devops · production')).toBe('devops')
 })
 
@@ -22,7 +22,7 @@ test('desks: main loop first, subagents by status, asking loops blocked, long-do
   activity.since.set('c', { state: 'done', at: NOW - 11 * 60_000 })
   const agents = officeAgents(
     [
-      { id: 'a', description: 'coder · webApp', type: 'general-purpose', status: 'running' },
+      { id: 'a', description: 'coder · web', type: 'general-purpose', status: 'running' },
       { id: 'b', description: 'Check header', type: 'web-tester', status: 'running' },
       { id: 'c', description: 'old', type: 'Explore', status: 'completed' }
     ],

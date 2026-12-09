@@ -52,7 +52,7 @@
         const read = document.getElementById('reply-read')
         const note = document.getElementById('reply-note')
 
-        await window.replyCard.open({ title: 'coder · SG-1', sessionId: 's1' })
+        await window.replyCard.open({ title: 'coder · ABC-1', sessionId: 's1' })
         check(!document.getElementById('reply').hidden, 'a desk click shows the card')
         check(document.getElementById('reply-text').textContent === 'Đã sửa xong. Test đạt.', 'the full reply is shown')
         check(!read.hidden && read.textContent.includes('Đọc'), 'with VieNeu installed, the read button shows')
@@ -66,7 +66,7 @@
         // ⏹ while the server starts: nothing is sent to it afterwards.
         isRunning = false
         startMode = 'slow'
-        await window.replyCard.open({ title: 'coder · SG-1', sessionId: 's1' })
+        await window.replyCard.open({ title: 'coder · ABC-1', sessionId: 's1' })
         const spokenBefore = asked.filter((name) => name.startsWith('speak:')).length
         read.click()
         await wait(500)
@@ -88,7 +88,7 @@
         check(read.hidden && note.textContent === window.officeI18n.t.reply.empty, 'an agent without a session says it has no reply')
 
         isInstalled = false
-        await window.replyCard.open({ title: 'coder · SG-1', sessionId: 's1' })
+        await window.replyCard.open({ title: 'coder · ABC-1', sessionId: 's1' })
         check(read.hidden && note.textContent === window.officeI18n.t.reply.notInstalled, 'without VieNeu there is no read button, only a hint')
 
         document.getElementById('reply-close').click()

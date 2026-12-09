@@ -171,7 +171,7 @@ Chép `skills/dev/team.default.json` vào `<repo>/.agents/team.json` rồi chỉ
 - `notes`: luật riêng của repo, orchestrator chép vào spec của worker.
 - `design` (tuỳ chọn): `{ "system": ".agents/design/system.md", "figma": "<link file Figma>" }` — design system của repo (file token / tài liệu hoặc thư viện Figma) và file Figma designer được vẽ thiết kế ticket vào. Trống thì designer tự tìm design system trong repo, thiết kế ticket bằng HTML mockup.
 - `ops` (tuỳ chọn): môi trường devops dựng và deploy, vd `{ "targets": { "production": { "host": "deploy@<ip>", "path": "/opt/<app>", "domain": "example.com", "mode": "server", "method": "save-ssh", "zeroDowntime": "blue-green" } }, "infraFiles": ["Dockerfile", "docker-compose.yml", "Caddyfile"] }`. `mode`: `static` (client side) / `server` (SSR). `method`: `save-ssh` / `registry` / `rsync`. `zeroDowntime`: `blue-green` / `retry` / `off`. Không ghi bí mật ở đây: chúng nằm trong `.env` trên server. `/ops setup` tự điền.
-- `reviewRules` (tuỳ chọn): luật review theo đường dẫn, glob → file luật, vd `{ "webApp/**": [".agents/skills/web/SKILL.md"] }`;
+- `reviewRules` (tuỳ chọn): luật review theo đường dẫn, glob → file luật, vd `{ "web/**": [".agents/skills/web/SKILL.md"] }`;
   reviewer chỉ được giao các file luật khớp với file nó review. `"**": [".agents/review-precedents.md"]` là file
   **tiền lệ**: mỗi dòng một lỗi cũ từng bị đọc lướt là "không sao", reviewer đọc ở mọi lượt; bài học của reviewer đề xuất thêm vào đó.
 

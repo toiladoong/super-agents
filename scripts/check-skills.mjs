@@ -36,6 +36,13 @@ const RULES = [
   ['skills/dev/SKILL.md', /In\s+the user's repo it is optional: the repo has an eval folder → propose an eval case there; none → propose a plain\s+test/, true, 'in the user\'s repo: eval case if it has evals, else a plain test'],
   ['skills/dev/SKILL.md', /\*\*Approval before writing anything:\*\* a plain question/, true, 'lesson approval is a plain question'],
   ['skills/dev/SKILL.md', /No file is written, no line\s+added, before that answer/, true, 'nothing is written before the approval'],
+  ['skills/dev/SKILL.md', /\*\*self-built diff\*\* of the same kind of bug: never copy the project's code, ticket key/, true, 'eval cases are self-built, nothing of the user\'s project'],
+  // No real ticket key of a project (ABC-123 is the neutral example; standards such as UTF-8 / ISO-8601 are not keys).
+  ...[
+    ...ALL_TEXTS,
+    ...readdirSync(join(root, 'evals'), { recursive: true }).map((file) => `evals/${file.replaceAll('\\', '/')}`)
+      .filter((file) => !file.startsWith('evals/results/') && /\.(md|sh|yaml)$/.test(file)),
+  ].map((file) => [file, /\b(?!(?:ABC|UTF|ISO|SHA|RFC|ES|WCAG|UTC|GMT|TLS|HTTP)-)[A-Z][A-Z0-9]+-\d+\b/, false, 'no project ticket key (use ABC-123)']),
 ]
 
 const broken = RULES.filter(([file, pattern, isRequired]) => pattern.test(readFileSync(join(root, file), 'utf8')) !== isRequired)
