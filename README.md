@@ -168,10 +168,14 @@ Chép `skills/dev/team.default.json` vào `<repo>/.agents/team.json` rồi chỉ
 - `role`: file vai riêng của repo; bỏ trống = vai mặc định trong `skills/dev/roles/`.
 - `fallback` (tuỳ chọn): danh sách AI dự phòng của vai, thử lần lượt, khi worker hết giới hạn dùng (Orca báo `usageLimitReached`).
   Orchestrator dừng worker (`worker-stop`) rồi chạy lại task trên AI dự phòng ở cùng workspace (`worker-start --task … --retry-of …`),
-  giữ code đang làm dở. Vai không khai báo thì theo `fallback` của `team.default.json`: `claude` → `antigravity`; AI khác
+  giữ code đang làm dở. `"fallback": []` = không dự phòng, hỏi bạn. Vai không khai báo thì theo map `fallback` cấp trên
+  (agent → danh sách) trong `.agents/team.json`, không có thì của `team.default.json`: `claude` → `antigravity`; AI khác
   không có dự phòng mặc định (orchestrator hỏi bạn). Dự phòng cũng hết giới hạn → hỏi bạn. Mỗi lần chuyển được ghi vào file kế hoạch.
+  Orchestrator dùng chung tài khoản claude với worker thì thường hết giới hạn cùng lúc; muốn fallback có tác dụng thì cân
+  nhắc để orchestrator ở AI / tài khoản khác.
 - `fallbackAsk` (tuỳ chọn): `true` = hỏi bạn trước khi chuyển, `false` = chuyển ngay. Mặc định hỏi trước với reviewer /
-  skeptic (số đo eval và độ tin của review đổi theo AI), planner, devops; chuyển ngay với coder, tester, researcher, designer.
+  skeptic (số đo eval và độ tin của review đổi theo AI), planner, devops; chuyển ngay với coder, tester, researcher, designer;
+  vai không có giá trị ở cả hai file thì hỏi trước.
   Chỉ áp dụng chế độ worker; orchestrator tự hết giới hạn và chế độ `here` thì không.
 - `planner`: vai viết kế hoạch vào `.agents/plans/<tên>.md`; orchestrator đọc ticket, giao cho planner, rồi tự soát kế
   hoạch (đủ yêu cầu, file có thật, phần nào chạy song song) trước khi đưa bạn duyệt. Muốn rẻ hơn thì cho planner model

@@ -170,12 +170,14 @@ Copy `skills/dev/team.default.json` to `<repo>/.agents/team.json` then edit:
 - `role`: the repo's own role file; empty = the default role in `skills/dev/roles/`.
 - `fallback` (optional): the role's backup AIs, tried in order, when its worker hits a usage limit (Orca reports `usageLimitReached`).
   The orchestrator stops the worker (`worker-stop`) and reruns the task on the backup in the same workspace
-  (`worker-start --task … --retry-of …`), keeping the unfinished code. A role without one follows `team.default.json`'s
-  `fallback`: `claude` → `antigravity`; other AIs have no default backup (the orchestrator asks you). The backup also out
-  of usage → it asks you. Every move is logged in the plan file.
+  (`worker-start --task … --retry-of …`), keeping the unfinished code. `"fallback": []` = no backup, ask you. A role
+  without one follows the top-level `fallback` map (agent → list) of `.agents/team.json`, else of `team.default.json`:
+  `claude` → `antigravity`; other AIs have no default backup (the orchestrator asks you). The backup also out of usage →
+  it asks you. Every move is logged in the plan file. An orchestrator on the same Claude account as its workers usually
+  runs out at the same time; for the fallback to help, consider running the orchestrator on another AI / account.
 - `fallbackAsk` (optional): `true` = ask you before moving, `false` = move at once. By default it asks first for the
   reviewer / skeptic (the review's eval numbers and trust change with the AI), planner and devops, and moves at once for
-  the coder, tester, researcher and designer. Worker mode only; not the orchestrator's own limit, not `here` runs.
+  the coder, tester, researcher and designer; a role unset in both files asks first. Worker mode only; not the orchestrator's own limit, not `here` runs.
 - `planner`: writes the plan into `.agents/plans/<name>.md`; the orchestrator reads the ticket, hands it to the planner,
   then checks the plan (requirements covered, files real, what runs in parallel) before you approve it. To spend less,
   give the planner a lighter model (`sonnet`, `haiku` for small tickets) and keep the orchestrator on a strong one.

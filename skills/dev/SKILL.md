@@ -52,9 +52,11 @@ Read `.agents/team.json` at the repo root; if missing, use `SKILL_DIR/team.defau
   Role missing from the file → `agent: claude`, no `--model`. Role missing `role` → `SKILL_DIR/roles/<role>.md`.
 - `roles.<role>.fallback` (optional): the AIs to move that role's work to when its worker hits a usage limit, tried in
   order, e.g. `"coder": { "agent": "claude", "fallback": [{ "agent": "antigravity", "model": "..." }] }` (`model` /
-  `effort` optional). Role without `fallback` → the top-level `fallback` map of `team.default.json` by its agent
-  (`claude` → `antigravity`); no entry for its agent → no fallback, ask the user. `roles.<role>.fallbackAsk`: `true` asks
-  the user before moving, `false` moves at once; unset → `team.default.json`'s value for that role. See "Usage limit".
+  `effort` optional). `"fallback": []` → no fallback, ask the user. Role without `fallback` → the top-level `fallback`
+  map (agent → list) of the repo's `.agents/team.json`, else of `team.default.json` (`claude` → `antigravity`); no entry
+  for its agent → no fallback, ask the user. An entry with the role's own agent is skipped. `roles.<role>.fallbackAsk`:
+  `true` asks the user before moving, `false` moves at once; unset → `team.default.json`'s value for that role; unset
+  there too (a role the repo added) → ask first. See "Usage limit".
 - `notes`: the repo's own rules (shared folders, resources only the tester uses, skills to read...). The orchestrator
   reads and applies them when splitting work, copying the relevant part into each worker's spec.
 - `reviewRules` (optional): review rules per path, glob → rule files (paths from the repo root), e.g.
@@ -343,26 +345,36 @@ The stop points are plain questions to the user; Orca holds only the order of se
   ends the turn.
 
 ## Usage limit (worker mode)
-A worker that runs out of its AI's usage sends an escalation whose `failureKind` is `usageLimitReached`, with
-`resetsAt`, `dispatchId` and `taskId` (a worker started with `--spec` / `--spec-file` has a task id too). Move its task
-to the role's fallback (see `fallback` in "Config"; a skeptic follows the `reviewer` role):
+A worker that runs out of its AI's usage reports an error (not an `escalation` message type: look at the payload) whose
+`failureKind` is `usageLimitReached`, with `resetsAt`, `continuesAt`, `orcaContinues`, `dispatchId` and `taskId` (a
+worker started with `--spec` / `--spec-file` has a task id too). Unless stopped, Orca restarts that worker by itself at
+`continuesAt`. Move its task to the role's fallback (see `fallback` in "Config"; a skeptic follows the `reviewer` role):
 - **Ask first or move at once** (`fallbackAsk`; defaults in `team.default.json`): **ask first** for `reviewer` and
   `skeptic` (the review's eval numbers and how far its verdict can be trusted change with the AI), `planner` (the plan)
   and `devops` (deploys, servers); **move at once** for `coder`, `tester`, `researcher`, `designer`. The question is a
-  plain question that ends the turn (no Orca gate), naming the role, the task, `resetsAt` and the fallback AI: wait for
-  the reset / move to the fallback / stop.
-- **Move:** `orca orchestration worker-stop --dispatch <dispatchId>`, then
-  `orca orchestration worker-start --task <taskId> --retry-of <dispatchId> --agent <fallback agent> [--model <model>]
-  [--effort <level>]` (`--retry-of` needs `--task`; without `--worktree` it reuses the same workspace, so the
-  unfinished code stays). `--model` / `--effort` only from the fallback entry (Antigravity takes an opaque provider
-  model id: never guess one); `--effort` needs `--model`. The receipt shows the old AI's model carried over → stop that
-  worker and ask the user for the fallback's model. Tell the new worker: read `git status`, `git diff` and the previous
-  worker's partial report first, then continue from there; do not start over, do not revert its work.
+  plain question that ends the turn (no Orca gate), naming the role, the task, `resetsAt`, the fallback AI and "Orca
+  will continue it by itself at <continuesAt>": wait for the reset / move to the fallback / stop. Already waiting on
+  the user for another question → add it to that question, not a second one.
+- **Before moving** (also after the user's answer): `orca orchestration worker-show --dispatch <dispatchId>`; the worker
+  is running again (Orca continued it) → do not move it.
+- **Stop:** `orca orchestration worker-stop --dispatch <dispatchId>` (also for a worker already failed: it keeps Orca
+  from continuing it). Go on only when it reports the worker stopped (`state` `stopped` / `failed`, `processAction`
+  `closed_agent_terminal`, or `alreadySettled`); `stop_unknown` or any other error → ask the user and start nothing (two
+  AIs in one worktree).
+- **Start:** `orca orchestration worker-start --task <taskId> --retry-of <dispatchId> --agent <fallback agent>
+  [--model <model>] [--effort <level>]` (`--retry-of` needs `--task`; without `--worktree` it reuses the same
+  workspace, so the unfinished code stays). The fallback's agent differs from the old one: pass the fallback entry's
+  `--model` (and its `--effort`; `--effort` needs `--model`), never one of the old AI's models, never a guessed id
+  (Antigravity takes an opaque provider model id). A fallback entry without `model` starts without `--model`: on an
+  agent switch Orca carries no model over (receipt `launch.effective.model` is `null`, the AI's own default); the
+  receipt shows any other model than the fallback's → stop it at once and ask the user. Tell the new worker: read
+  `git status`, `git diff` and the previous worker's partial report first, then continue from there; do not start
+  over, do not revert its work.
 - **The fallback also hits the limit, or the list is used up** → a plain question to the user; do not try further.
 - **Log every move** in the plan file, a `Fallbacks` section: `<time> · <role> · <task> · <from AI> → <to AI> · <reason>`.
   A reviewer / skeptic run on another AI → add that this round's eval numbers are not comparable with the baseline.
 - The orchestrator itself hitting the limit is out of scope (it cannot move its own tab): one line to the user.
-- `here` runs (subagents in one tab) do not apply: no worker, no escalation.
+- `here` runs (subagents in one tab) do not apply: no worker, no usage-limit report.
 
 ## The spec sent to a worker must have
 - Read its role file (absolute path) and the relevant `notes` part.
