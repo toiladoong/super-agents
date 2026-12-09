@@ -50,6 +50,11 @@ Read `.agents/team.json` at the repo root; if missing, use `SKILL_DIR/team.defau
 - `roles.<role>`: `agent` (Orca id: claude, codex, antigravity, cursor, opencode...), `model` (optional), `effort`
   (optional, a fixed level; see "Effort"), `role` (role prompt file, path from the repo root). Roles: `orchestrator`, `researcher`, `designer`, `planner`, `coder`, `reviewer`, `tester`, `devops`.
   Role missing from the file → `agent: claude`, no `--model`. Role missing `role` → `SKILL_DIR/roles/<role>.md`.
+- `roles.<role>.fallback` (optional): the AIs to move that role's work to when its worker hits a usage limit, tried in
+  order, e.g. `"coder": { "agent": "claude", "fallback": [{ "agent": "antigravity", "model": "..." }] }` (`model` /
+  `effort` optional). Role without `fallback` → the top-level `fallback` map of `team.default.json` by its agent
+  (`claude` → `antigravity`); no entry for its agent → no fallback, ask the user. `roles.<role>.fallbackAsk`: `true` asks
+  the user before moving, `false` moves at once; unset → `team.default.json`'s value for that role. See "Usage limit".
 - `notes`: the repo's own rules (shared folders, resources only the tester uses, skills to read...). The orchestrator
   reads and applies them when splitting work, copying the relevant part into each worker's spec.
 - `reviewRules` (optional): review rules per path, glob → rule files (paths from the repo root), e.g.
@@ -336,6 +341,28 @@ The stop points are plain questions to the user; Orca holds only the order of se
   evidence (stop / one more round / re-plan) that ends the turn; send nothing more to that coder before the answer.
 - **`here` runs** have no Orca run or tasks: the same limits through the plan file, every stop a plain question that
   ends the turn.
+
+## Usage limit (worker mode)
+A worker that runs out of its AI's usage sends an escalation whose `failureKind` is `usageLimitReached`, with
+`resetsAt`, `dispatchId` and `taskId` (a worker started with `--spec` / `--spec-file` has a task id too). Move its task
+to the role's fallback (see `fallback` in "Config"; a skeptic follows the `reviewer` role):
+- **Ask first or move at once** (`fallbackAsk`; defaults in `team.default.json`): **ask first** for `reviewer` and
+  `skeptic` (the review's eval numbers and how far its verdict can be trusted change with the AI), `planner` (the plan)
+  and `devops` (deploys, servers); **move at once** for `coder`, `tester`, `researcher`, `designer`. The question is a
+  plain question that ends the turn (no Orca gate), naming the role, the task, `resetsAt` and the fallback AI: wait for
+  the reset / move to the fallback / stop.
+- **Move:** `orca orchestration worker-stop --dispatch <dispatchId>`, then
+  `orca orchestration worker-start --task <taskId> --retry-of <dispatchId> --agent <fallback agent> [--model <model>]
+  [--effort <level>]` (`--retry-of` needs `--task`; without `--worktree` it reuses the same workspace, so the
+  unfinished code stays). `--model` / `--effort` only from the fallback entry (Antigravity takes an opaque provider
+  model id: never guess one); `--effort` needs `--model`. The receipt shows the old AI's model carried over → stop that
+  worker and ask the user for the fallback's model. Tell the new worker: read `git status`, `git diff` and the previous
+  worker's partial report first, then continue from there; do not start over, do not revert its work.
+- **The fallback also hits the limit, or the list is used up** → a plain question to the user; do not try further.
+- **Log every move** in the plan file, a `Fallbacks` section: `<time> · <role> · <task> · <from AI> → <to AI> · <reason>`.
+  A reviewer / skeptic run on another AI → add that this round's eval numbers are not comparable with the baseline.
+- The orchestrator itself hitting the limit is out of scope (it cannot move its own tab): one line to the user.
+- `here` runs (subagents in one tab) do not apply: no worker, no escalation.
 
 ## The spec sent to a worker must have
 - Read its role file (absolute path) and the relevant `notes` part.

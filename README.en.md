@@ -158,7 +158,8 @@ Copy `skills/dev/team.default.json` to `<repo>/.agents/team.json` then edit:
 {
   "roles": {
     "orchestrator": { "agent": "claude", "model": "opus" },
-    "reviewer": { "agent": "codex", "role": ".agents/roles/my-reviewer.md" }
+    "reviewer": { "agent": "codex", "role": ".agents/roles/my-reviewer.md" },
+    "coder": { "agent": "claude", "fallback": [{ "agent": "antigravity" }], "fallbackAsk": false }
   },
   "notes": ["Thư mục shared/ dùng chung: chỉ một coder sửa.", "Dev server :3000 chỉ tester dùng."]
 }
@@ -167,6 +168,14 @@ Copy `skills/dev/team.default.json` to `<repo>/.agents/team.json` then edit:
 - `agent`: Orca agent id. `model`: optional, the model name for that AI (when changing the agent, change / remove the model). Orca only accepts
   `--model` for Claude, Codex, Cursor, Antigravity, Grok, Muse (and OpenCode); other AIs run the model in their own config.
 - `role`: the repo's own role file; empty = the default role in `skills/dev/roles/`.
+- `fallback` (optional): the role's backup AIs, tried in order, when its worker hits a usage limit (Orca reports `usageLimitReached`).
+  The orchestrator stops the worker (`worker-stop`) and reruns the task on the backup in the same workspace
+  (`worker-start --task … --retry-of …`), keeping the unfinished code. A role without one follows `team.default.json`'s
+  `fallback`: `claude` → `antigravity`; other AIs have no default backup (the orchestrator asks you). The backup also out
+  of usage → it asks you. Every move is logged in the plan file.
+- `fallbackAsk` (optional): `true` = ask you before moving, `false` = move at once. By default it asks first for the
+  reviewer / skeptic (the review's eval numbers and trust change with the AI), planner and devops, and moves at once for
+  the coder, tester, researcher and designer. Worker mode only; not the orchestrator's own limit, not `here` runs.
 - `planner`: writes the plan into `.agents/plans/<name>.md`; the orchestrator reads the ticket, hands it to the planner,
   then checks the plan (requirements covered, files real, what runs in parallel) before you approve it. To spend less,
   give the planner a lighter model (`sonnet`, `haiku` for small tickets) and keep the orchestrator on a strong one.

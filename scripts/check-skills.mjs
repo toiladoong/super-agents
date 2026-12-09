@@ -37,6 +37,11 @@ const RULES = [
   ['skills/dev/SKILL.md', /\*\*Approval before writing anything:\*\* a plain question/, true, 'lesson approval is a plain question'],
   ['skills/dev/SKILL.md', /No file is written, no line\s+added, before that answer/, true, 'nothing is written before the approval'],
   ['skills/dev/SKILL.md', /\*\*self-built diff\*\* of the same kind of bug: never copy the project's code, ticket key/, true, 'eval cases are self-built, nothing of the user\'s project'],
+  // Usage limit: a worker out of usage moves to the role's fallback AI in the same workspace; key steps ask first.
+  ['skills/dev/SKILL.md', /## Usage limit[^#]*worker-stop --dispatch[^#]*--task <taskId> --retry-of <dispatchId>/, true, 'a worker out of usage is stopped and retried on the fallback in its workspace'],
+  ['skills/dev/SKILL.md', /## Usage limit[^#]*\*\*ask first\*\* for `reviewer` and\s+`skeptic`[^#]*`planner`[^#]*`devops`/, true, 'reviewer / skeptic / planner / devops ask before a fallback'],
+  ['skills/dev/team.default.json', /"fallback":\s*\{\s*"claude":\s*\[\s*\{\s*"agent":\s*"antigravity"/, true, 'default fallback claude → antigravity'],
+  ...['reviewer', 'planner', 'devops'].map((role) => ['skills/dev/team.default.json', new RegExp(`"${role}":\\s*\\{[^}]*"fallbackAsk":\\s*true`), true, `${role} asks before a fallback by default`]),
   // No real ticket key of a project (ABC-123 is the neutral example; standards such as UTF-8 / ISO-8601 are not keys).
   ...[
     ...ALL_TEXTS,
