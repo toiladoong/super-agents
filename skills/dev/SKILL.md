@@ -357,6 +357,10 @@ worker started with `--spec` / `--spec-file` has a task id too). Unless stopped,
   the user for another question → add it to that question, not a second one.
 - **Before moving** (also after the user's answer): `orca orchestration worker-show --dispatch <dispatchId>`. Orca
   continued it (`activity=working`, or `lastActivity` later than `continuesAt`: a new turn) → do not move it.
+- **Pick the fallback before stopping anything:** `orca agent installed --json` lists the AIs that can start on this
+  host (`result.agents[].id`). Go down the role's fallback list and take the first entry whose `agent` is in it; an
+  entry not installed, on the role's own agent, or already out of usage this run is skipped. None left → ask the user
+  and do not stop the old worker (Orca still continues it at `continuesAt`).
 - **Stop:** `orca orchestration worker-stop --dispatch <dispatchId>`. Go on only when it reports `processAction`
   `closed_agent_terminal` (the worker was open, now stopped). It reports `alreadySettled` (`processAction` `none`: no
   terminal was touched, the old agent may still be alive): `state` `succeeded` → read its result, do not move;
@@ -370,10 +374,13 @@ worker started with `--spec` / `--spec-file` has a task id too). Unless stopped,
   `--model` (and its `--effort`; `--effort` needs `--model`), never one of the old AI's models, never a guessed id
   (Antigravity takes an opaque provider model id). A fallback entry without `model` starts without `--model`: on an
   agent switch Orca carries no model over (receipt `launch.effective.model` is `null`, the AI's own default); the
-  receipt shows any other model than the fallback's → stop it at once and ask the user. Tell the new worker: read
-  `git status`, `git diff` and the previous worker's partial report first, then continue from there; do not start
-  over, do not revert its work.
-- **The fallback also hits the limit, or the list is used up** → a plain question to the user; do not try further.
+  receipt shows any other model than the fallback's → stop it at once and ask the user.
+- **Hand over:** `--task` reuses the task's original spec, so right after the start tell the new worker:
+  `orca orchestration send --to dispatch:<new dispatchId> --type handoff --subject "Continue <role> · <task>" --body
+  "Read git status, git diff and the previous worker's partial report first, then continue from there. Do not start
+  over, do not revert its work."`
+- **The fallback also hits the limit** (or is not installed) → the next entry of the list, from "Pick the fallback";
+  the list used up → a plain question to the user.
 - **Log every move** in the plan file, a `Fallbacks` section: `<time> · <role> · <task> · <from AI> → <to AI> · <reason>`.
   A reviewer / skeptic run on another AI → add that this round's eval numbers are not comparable with the baseline.
 - The orchestrator itself hitting the limit is out of scope (it cannot move its own tab): one line to the user.

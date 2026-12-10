@@ -170,7 +170,8 @@ Chép `skills/dev/team.default.json` vào `<repo>/.agents/team.json` rồi chỉ
   Orchestrator dừng worker (`worker-stop`) rồi chạy lại task trên AI dự phòng ở cùng workspace (`worker-start --task … --retry-of …`),
   giữ code đang làm dở. `"fallback": []` = không dự phòng, hỏi bạn. Vai không khai báo thì theo map `fallback` cấp trên
   (agent → danh sách) trong `.agents/team.json`, không có thì của `team.default.json`: `claude` → `antigravity`; AI khác
-  không có dự phòng mặc định (orchestrator hỏi bạn). Dự phòng cũng hết giới hạn → hỏi bạn. Mỗi lần chuyển được ghi vào file kế hoạch.
+  không có dự phòng mặc định (orchestrator hỏi bạn). AI dự phòng chưa cài trên máy hoặc cũng hết giới hạn → sang mục kế
+  tiếp; hết danh sách → hỏi bạn và không dừng worker cũ. Mỗi lần chuyển được ghi vào file kế hoạch.
   Orchestrator dùng chung tài khoản claude với worker thì thường hết giới hạn cùng lúc; muốn fallback có tác dụng thì cân
   nhắc để orchestrator ở AI / tài khoản khác.
 - `fallbackAsk` (tuỳ chọn): `true` = hỏi bạn trước khi chuyển, `false` = chuyển ngay. Mặc định hỏi trước với reviewer /

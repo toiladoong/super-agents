@@ -172,8 +172,8 @@ Copy `skills/dev/team.default.json` to `<repo>/.agents/team.json` then edit:
   The orchestrator stops the worker (`worker-stop`) and reruns the task on the backup in the same workspace
   (`worker-start --task … --retry-of …`), keeping the unfinished code. `"fallback": []` = no backup, ask you. A role
   without one follows the top-level `fallback` map (agent → list) of `.agents/team.json`, else of `team.default.json`:
-  `claude` → `antigravity`; other AIs have no default backup (the orchestrator asks you). The backup also out of usage →
-  it asks you. Every move is logged in the plan file. An orchestrator on the same Claude account as its workers usually
+  `claude` → `antigravity`; other AIs have no default backup (the orchestrator asks you). A backup not installed on
+  the host, or also out of usage → the next one; the list used up → it asks you and leaves the old worker running. Every move is logged in the plan file. An orchestrator on the same Claude account as its workers usually
   runs out at the same time; for the fallback to help, consider running the orchestrator on another AI / account.
 - `fallbackAsk` (optional): `true` = ask you before moving, `false` = move at once. By default it asks first for the
   reviewer / skeptic (the review's eval numbers and trust change with the AI), planner and devops, and moves at once for
