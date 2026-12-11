@@ -158,7 +158,8 @@ Copy `skills/dev/team.default.json` to `<repo>/.agents/team.json` then edit:
 {
   "roles": {
     "orchestrator": { "agent": "claude", "model": "opus" },
-    "reviewer": { "agent": "codex", "role": ".agents/roles/my-reviewer.md" }
+    "reviewer": { "agent": "codex", "role": ".agents/roles/my-reviewer.md" },
+    "coder": { "agent": "claude", "fallback": [{ "agent": "antigravity" }], "fallbackAsk": false }
   },
   "notes": ["Thư mục shared/ dùng chung: chỉ một coder sửa.", "Dev server :3000 chỉ tester dùng."]
 }
@@ -167,6 +168,19 @@ Copy `skills/dev/team.default.json` to `<repo>/.agents/team.json` then edit:
 - `agent`: Orca agent id. `model`: optional, the model name for that AI (when changing the agent, change / remove the model). Orca only accepts
   `--model` for Claude, Codex, Cursor, Antigravity, Grok, Muse (and OpenCode); other AIs run the model in their own config.
 - `role`: the repo's own role file; empty = the default role in `skills/dev/roles/`.
+- `fallback` (optional): the role's backup AIs, tried in order, when its worker hits a usage limit (Orca reports `usageLimitReached`).
+  The orchestrator stops the worker (`worker-stop`) and reruns the task on the backup in the same workspace
+  (`worker-start --task … --retry-of …`), keeping the unfinished code. `"fallback": []` = no backup, ask you. A role
+  without one follows the top-level `fallback` map (agent → list) of `.agents/team.json`, else of `team.default.json`:
+  `claude` → `antigravity`; other AIs have no default backup (the orchestrator asks you). A backup not installed on
+  the host, or also out of usage → the next one; the list used up → it asks you and leaves the old worker running. Every move is logged in the plan file. An orchestrator on the same Claude account as its workers usually
+  runs out at the same time; for the fallback to help, consider running the orchestrator on another AI / account.
+  The first layer should be Orca: turn on "Switch accounts automatically" in Orca Settings and add accounts (`orca
+  account add`), so a worker out of usage moves to another account of the same AI and continues (same model, nothing
+  for the orchestrator to do); `fallback` is the next layer, once every account of that AI is out.
+- `fallbackAsk` (optional): `true` = ask you before moving, `false` = move at once. By default it asks first for the
+  reviewer / skeptic (the review's eval numbers and trust change with the AI), planner and devops, and moves at once for
+  the coder, tester, researcher and designer; a role unset in both files asks first. Worker mode only; not the orchestrator's own limit, not `here` runs.
 - `planner`: writes the plan into `.agents/plans/<name>.md`; the orchestrator reads the ticket, hands it to the planner,
   then checks the plan (requirements covered, files real, what runs in parallel) before you approve it. To spend less,
   give the planner a lighter model (`sonnet`, `haiku` for small tickets) and keep the orchestrator on a strong one.

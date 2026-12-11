@@ -156,7 +156,8 @@ Chép `skills/dev/team.default.json` vào `<repo>/.agents/team.json` rồi chỉ
 {
   "roles": {
     "orchestrator": { "agent": "claude", "model": "opus" },
-    "reviewer": { "agent": "codex", "role": ".agents/roles/my-reviewer.md" }
+    "reviewer": { "agent": "codex", "role": ".agents/roles/my-reviewer.md" },
+    "coder": { "agent": "claude", "fallback": [{ "agent": "antigravity" }], "fallbackAsk": false }
   },
   "notes": ["Thư mục shared/ dùng chung: chỉ một coder sửa.", "Dev server :3000 chỉ tester dùng."]
 }
@@ -165,6 +166,21 @@ Chép `skills/dev/team.default.json` vào `<repo>/.agents/team.json` rồi chỉ
 - `agent`: id agent Orca. `model`: tuỳ chọn, tên model của AI đó (đổi agent thì đổi / xoá model). Orca chỉ nhận
   `--model` cho Claude, Codex, Cursor, Antigravity, Grok, Muse (và OpenCode); AI khác chạy model trong cấu hình riêng của nó.
 - `role`: file vai riêng của repo; bỏ trống = vai mặc định trong `skills/dev/roles/`.
+- `fallback` (tuỳ chọn): danh sách AI dự phòng của vai, thử lần lượt, khi worker hết giới hạn dùng (Orca báo `usageLimitReached`).
+  Orchestrator dừng worker (`worker-stop`) rồi chạy lại task trên AI dự phòng ở cùng workspace (`worker-start --task … --retry-of …`),
+  giữ code đang làm dở. `"fallback": []` = không dự phòng, hỏi bạn. Vai không khai báo thì theo map `fallback` cấp trên
+  (agent → danh sách) trong `.agents/team.json`, không có thì của `team.default.json`: `claude` → `antigravity`; AI khác
+  không có dự phòng mặc định (orchestrator hỏi bạn). AI dự phòng chưa cài trên máy hoặc cũng hết giới hạn → sang mục kế
+  tiếp; hết danh sách → hỏi bạn và không dừng worker cũ. Mỗi lần chuyển được ghi vào file kế hoạch.
+  Orchestrator dùng chung tài khoản claude với worker thì thường hết giới hạn cùng lúc; muốn fallback có tác dụng thì cân
+  nhắc để orchestrator ở AI / tài khoản khác.
+  Lớp đầu nên là Orca: bật "Switch accounts automatically" trong Orca Settings và thêm tài khoản (`orca account add`)
+  thì worker hết giới hạn được Orca chuyển sang tài khoản khác của cùng AI và chạy tiếp (cùng model, orchestrator không
+  phải làm gì); `fallback` là lớp sau, khi mọi tài khoản của AI đó đều hết.
+- `fallbackAsk` (tuỳ chọn): `true` = hỏi bạn trước khi chuyển, `false` = chuyển ngay. Mặc định hỏi trước với reviewer /
+  skeptic (số đo eval và độ tin của review đổi theo AI), planner, devops; chuyển ngay với coder, tester, researcher, designer;
+  vai không có giá trị ở cả hai file thì hỏi trước.
+  Chỉ áp dụng chế độ worker; orchestrator tự hết giới hạn và chế độ `here` thì không.
 - `planner`: vai viết kế hoạch vào `.agents/plans/<tên>.md`; orchestrator đọc ticket, giao cho planner, rồi tự soát kế
   hoạch (đủ yêu cầu, file có thật, phần nào chạy song song) trước khi đưa bạn duyệt. Muốn rẻ hơn thì cho planner model
   nhẹ (`sonnet`, ticket nhỏ có thể `haiku`) và giữ orchestrator ở model mạnh.

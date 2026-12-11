@@ -50,6 +50,13 @@ Read `.agents/team.json` at the repo root; if missing, use `SKILL_DIR/team.defau
 - `roles.<role>`: `agent` (Orca id: claude, codex, antigravity, cursor, opencode...), `model` (optional), `effort`
   (optional, a fixed level; see "Effort"), `role` (role prompt file, path from the repo root). Roles: `orchestrator`, `researcher`, `designer`, `planner`, `coder`, `reviewer`, `tester`, `devops`.
   Role missing from the file → `agent: claude`, no `--model`. Role missing `role` → `SKILL_DIR/roles/<role>.md`.
+- `roles.<role>.fallback` (optional): the AIs to move that role's work to when its worker hits a usage limit, tried in
+  order, e.g. `"coder": { "agent": "claude", "fallback": [{ "agent": "antigravity", "model": "..." }] }` (`model` /
+  `effort` optional). `"fallback": []` → no fallback, ask the user. Role without `fallback` → the top-level `fallback`
+  map (agent → list) of the repo's `.agents/team.json`, else of `team.default.json` (`claude` → `antigravity`); no entry
+  for its agent → no fallback, ask the user. An entry with the role's own agent is skipped. `roles.<role>.fallbackAsk`:
+  `true` asks the user before moving, `false` moves at once; unset → `team.default.json`'s value for that role; unset
+  there too (a role the repo added) → ask first. See "Usage limit".
 - `notes`: the repo's own rules (shared folders, resources only the tester uses, skills to read...). The orchestrator
   reads and applies them when splitting work, copying the relevant part into each worker's spec.
 - `reviewRules` (optional): review rules per path, glob → rule files (paths from the repo root), e.g.
@@ -336,6 +343,64 @@ The stop points are plain questions to the user; Orca holds only the order of se
   evidence (stop / one more round / re-plan) that ends the turn; send nothing more to that coder before the answer.
 - **`here` runs** have no Orca run or tasks: the same limits through the plan file, every stop a plain question that
   ends the turn.
+
+## Usage limit (worker mode)
+**First layer: Orca's own account switch.** With Orca's host setting "Switch accounts automatically" on (Claude, Codex,
+Antigravity) and another managed account of the same agent with room (`orca account list`), Orca moves the worker's
+chat to that account and continues it: same AI, same model, same chat. The orchestrator then gets **no** usage-limit
+report at all (Orca sends one only when the chat did not move) and `worker-show` keeps showing it working. Do nothing:
+no fallback, no `Fallbacks` line, and a reviewer / skeptic round stays comparable with the eval baseline. The CLI shows
+neither the setting nor each account's room, so never guess them; act only on the report below.
+
+**Second layer: the role's fallback AI**, only when Orca did not continue it by itself (the setting is off, or every
+account of that agent is out).
+A worker that runs out of its AI's usage reports an error (not an `escalation` message type: look at the payload) whose
+`failureKind` is `usageLimitReached`, with `resetsAt`, `continuesAt`, `orcaContinues`, `dispatchId` and `taskId` (a
+worker started with `--spec` / `--spec-file` has a task id too). Unless stopped, Orca restarts that worker by itself at
+`continuesAt`; a `continuesAt` within 15 minutes (another account of the agent frees up soon) → let Orca continue it and
+check `worker-show` after that time (still stopped → Orca reports again 15 minutes later).
+Otherwise move its task to the role's fallback (see `fallback` in "Config"; a skeptic follows the `reviewer` role):
+- **Ask first or move at once** (`fallbackAsk`; defaults in `team.default.json`): **ask first** for `reviewer` and
+  `skeptic` (the review's eval numbers and how far its verdict can be trusted change with the AI), `planner` (the plan)
+  and `devops` (deploys, servers); **move at once** for `coder`, `tester`, `researcher`, `designer`. The question is a
+  plain question that ends the turn (no Orca gate), naming the role, the task, `resetsAt`, the fallback AI and "Orca
+  will continue it by itself at <continuesAt>": wait for the reset / move to the fallback / stop. Already waiting on
+  the user for another question → add it to that question, not a second one.
+- **Before moving** (also after the user's answer): `orca orchestration worker-show --dispatch <dispatchId>`. Orca
+  continued it (`activity=working`, or `lastActivity` later than `continuesAt`: a new turn) → do not move it.
+- **Pick the fallback before stopping anything:** `orca agent installed --json` lists the AIs that can start on this
+  host (`result.agents[].id`). Go down the role's fallback list and take the first entry whose `agent` is in it; an
+  entry not installed, on the role's own agent, sharing the usage limit with it (Orca's rule: an agent that runs the
+  same CLI process, such as `claude-teams` running `claude`), or already out of usage this run is skipped. None left →
+  ask the user and do not stop the old worker (Orca still continues it at `continuesAt`). Then, still before the stop,
+  keep the old worker's latest status: `orca orchestration worker-read --dispatch <dispatchId>` (its partial report /
+  last message; read only the end, not the whole transcript).
+- **Stop:** `orca orchestration worker-stop --dispatch <dispatchId>`. Go on only when it reports `processAction`
+  `closed_agent_terminal` (the worker was open, now stopped). It reports `alreadySettled` (`processAction` `none`: no
+  terminal was touched, the old agent may still be alive): `state` `succeeded` → read its result, do not move;
+  `abandoned` → ask the user; `failed` / `stopped` → `orca orchestration worker-release --dispatch <dispatchId>` and go
+  on only when it reports `processAction` `closed_agent_terminal` / `closed_exited_terminal` or `state`
+  `already_released` (`release_unknown` / `retained` → ask the user). `stop_unknown` or any other error → ask the user
+  and start nothing (two AIs in one worktree).
+- **Start:** `orca orchestration worker-start --task <taskId> --retry-of <dispatchId> --agent <fallback agent>
+  [--model <model>] [--effort <level>]` (`--retry-of` needs `--task`; without `--worktree` it reuses the same
+  workspace, so the unfinished code stays). The fallback's agent differs from the old one: pass the fallback entry's
+  `--model` (and its `--effort`; `--effort` needs `--model`), never one of the old AI's models, never a guessed id
+  (Antigravity takes an opaque provider model id). A fallback entry without `model` starts without `--model`: on an
+  agent switch Orca carries no model over (receipt `launch.effective.model` is `null`, the AI's own default); the
+  receipt shows any other model than the fallback's → stop it at once and ask the user.
+- **Hand over** (Orca has no CLI for its chat "Hand off to another agent"; this is its "Latest status" mode by hand):
+  `--task` reuses the task's original spec, so right after the start tell the new worker:
+  `orca orchestration send --to dispatch:<new dispatchId> --type handoff --subject "Continue <role> · <task>" --body
+  "<the old worker's latest status, a short summary>. Read git status, git diff and the previous worker's partial
+  report first, then continue from there; the workspace files win over the summary. Do not start over, do not revert
+  its work."` Send the latest status only, never the whole transcript.
+- **The fallback also hits the limit** (or is not installed) → the next entry of the list, from "Pick the fallback";
+  the list used up → a plain question to the user.
+- **Log every move** in the plan file, a `Fallbacks` section: `<time> · <role> · <task> · <from AI> → <to AI> · <reason>`.
+  A reviewer / skeptic run on another AI → add that this round's eval numbers are not comparable with the baseline.
+- The orchestrator itself hitting the limit is out of scope (it cannot move its own tab): one line to the user.
+- `here` runs (subagents in one tab) do not apply: no worker, no usage-limit report.
 
 ## The spec sent to a worker must have
 - Read its role file (absolute path) and the relevant `notes` part.

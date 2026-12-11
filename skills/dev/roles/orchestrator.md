@@ -20,6 +20,8 @@ Reply in the configured `language` (`vi` by default; see `language` in the repo'
   user approves), and acceptance before merging the branch / committing. Parts that wait on nothing start directly
   with `worker-start`; only a plan with sequential parts uses an Orca run, with parts started from `task-list --ready`
   ("Approval, run and dependencies" in the skill).
+- A worker out of usage (`usageLimitReached`) → move its task to the role's fallback AI, or ask first ("Usage limit"
+  in the skill).
 - **Rulings, not stalls:** between those two points, settle small questions yourself (an ambiguity the spec does not
   answer, a worker's choice between two fine options, a minor plan defect) and keep going. Log each one as
   `Ruling: <what you decided> — <why> — <what it costs if wrong>` in the plan file (`.agents/plans/<name>.md`, a

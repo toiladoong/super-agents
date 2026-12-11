@@ -18,7 +18,7 @@
     <button id="add-note"></button>
     <pre id="out"></pre>
     <script>
-      const original = '{\n  "_comment": "keep me",\n  "roles": { "coder": { "agent": "claude", "model": "opus" } },\n  "notes": ["a"]\n}\n'
+      const original = '{\n  "_comment": "keep me",\n  "roles": { "coder": { "agent": "claude", "model": "opus", "fallback": [{ "agent": "antigravity" }], "fallbackAsk": false } },\n  "notes": ["a"]\n}\n'
       let written = original
       window.orca = {
         plugin: { request: async (name) => (name === 'language.get' ? { language: 'vi' } : null) },
@@ -49,7 +49,7 @@
         const failures = []
         const check = (ok, message) => ok || failures.push(message)
         const coderRow = [...document.querySelectorAll('.role')].find((row) => row.querySelector('b').textContent === 'coder')
-        check(document.querySelectorAll('.role').length === 6, 'all six roles are listed')
+        check(document.querySelectorAll('.role').length === 8, 'all eight roles are listed')
         const agentInput = coderRow.querySelectorAll('select')[0]
         check([...agentInput.options].map((option) => option.value).join() === 'claude,codex,antigravity,cursor,opencode', 'agent is a select of known AIs')
         check([...coderRow.querySelectorAll('select')[1].options].map((option) => option.value).join() === ',opus,sonnet,haiku,__custom__', 'Claude models are offered, plus a custom entry')
@@ -59,6 +59,7 @@
         check(team.roles.coder.agent === 'codex', 'agent change is written')
         check(!('model' in team.roles.coder), 'a Claude model is dropped when the agent leaves Claude')
         check(team._comment === 'keep me', 'keys the editor does not show are kept')
+        check(team.roles.coder.fallback?.[0]?.agent === 'antigravity' && team.roles.coder.fallbackAsk === false, 'an AI change keeps the fallback of the role')
         const roleRow = (name) => [...document.querySelectorAll('.role')].find((row) => row.querySelector('b').textContent === name)
         const codexModel = roleRow('coder').querySelectorAll('select')[1]
         check([...codexModel.options].some((option) => option.value === 'gpt-6.2-sol'), 'Codex models are offered after switching AI')
