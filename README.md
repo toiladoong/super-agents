@@ -174,6 +174,9 @@ Chép `skills/dev/team.default.json` vào `<repo>/.agents/team.json` rồi chỉ
   tiếp; hết danh sách → hỏi bạn và không dừng worker cũ. Mỗi lần chuyển được ghi vào file kế hoạch.
   Orchestrator dùng chung tài khoản claude với worker thì thường hết giới hạn cùng lúc; muốn fallback có tác dụng thì cân
   nhắc để orchestrator ở AI / tài khoản khác.
+  Lớp đầu nên là Orca: bật "Switch accounts automatically" trong Orca Settings và thêm tài khoản (`orca account add`)
+  thì worker hết giới hạn được Orca chuyển sang tài khoản khác của cùng AI và chạy tiếp (cùng model, orchestrator không
+  phải làm gì); `fallback` là lớp sau, khi mọi tài khoản của AI đó đều hết.
 - `fallbackAsk` (tuỳ chọn): `true` = hỏi bạn trước khi chuyển, `false` = chuyển ngay. Mặc định hỏi trước với reviewer /
   skeptic (số đo eval và độ tin của review đổi theo AI), planner, devops; chuyển ngay với coder, tester, researcher, designer;
   vai không có giá trị ở cả hai file thì hỏi trước.

@@ -345,10 +345,21 @@ The stop points are plain questions to the user; Orca holds only the order of se
   ends the turn.
 
 ## Usage limit (worker mode)
+**First layer: Orca's own account switch.** With Orca's host setting "Switch accounts automatically" on (Claude, Codex,
+Antigravity) and another managed account of the same agent with room (`orca account list`), Orca moves the worker's
+chat to that account and continues it: same AI, same model, same chat. The orchestrator then gets **no** usage-limit
+report at all (Orca sends one only when the chat did not move) and `worker-show` keeps showing it working. Do nothing:
+no fallback, no `Fallbacks` line, and a reviewer / skeptic round stays comparable with the eval baseline. The CLI shows
+neither the setting nor each account's room, so never guess them; act only on the report below.
+
+**Second layer: the role's fallback AI**, only when Orca did not continue it by itself (the setting is off, or every
+account of that agent is out).
 A worker that runs out of its AI's usage reports an error (not an `escalation` message type: look at the payload) whose
 `failureKind` is `usageLimitReached`, with `resetsAt`, `continuesAt`, `orcaContinues`, `dispatchId` and `taskId` (a
 worker started with `--spec` / `--spec-file` has a task id too). Unless stopped, Orca restarts that worker by itself at
-`continuesAt`. Move its task to the role's fallback (see `fallback` in "Config"; a skeptic follows the `reviewer` role):
+`continuesAt`; a `continuesAt` within 15 minutes (another account of the agent frees up soon) → let Orca continue it and
+check `worker-show` after that time (still stopped → Orca reports again 15 minutes later).
+Otherwise move its task to the role's fallback (see `fallback` in "Config"; a skeptic follows the `reviewer` role):
 - **Ask first or move at once** (`fallbackAsk`; defaults in `team.default.json`): **ask first** for `reviewer` and
   `skeptic` (the review's eval numbers and how far its verdict can be trusted change with the AI), `planner` (the plan)
   and `devops` (deploys, servers); **move at once** for `coder`, `tester`, `researcher`, `designer`. The question is a

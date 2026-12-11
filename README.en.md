@@ -175,6 +175,9 @@ Copy `skills/dev/team.default.json` to `<repo>/.agents/team.json` then edit:
   `claude` → `antigravity`; other AIs have no default backup (the orchestrator asks you). A backup not installed on
   the host, or also out of usage → the next one; the list used up → it asks you and leaves the old worker running. Every move is logged in the plan file. An orchestrator on the same Claude account as its workers usually
   runs out at the same time; for the fallback to help, consider running the orchestrator on another AI / account.
+  The first layer should be Orca: turn on "Switch accounts automatically" in Orca Settings and add accounts (`orca
+  account add`), so a worker out of usage moves to another account of the same AI and continues (same model, nothing
+  for the orchestrator to do); `fallback` is the next layer, once every account of that AI is out.
 - `fallbackAsk` (optional): `true` = ask you before moving, `false` = move at once. By default it asks first for the
   reviewer / skeptic (the review's eval numbers and trust change with the AI), planner and devops, and moves at once for
   the coder, tester, researcher and designer; a role unset in both files asks first. Worker mode only; not the orchestrator's own limit, not `here` runs.
